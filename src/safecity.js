@@ -8845,10 +8845,12 @@ scModule(54, function () {
     '#sc-bulk .scb-f{display:flex;align-items:center;gap:8px;flex-wrap:wrap}' +
     '#sc-bulk .scb-f input{width:78px;height:38px;border:1px solid #cfd8e2;border-radius:8px;text-align:center;font:inherit;font-size:15px;background:#fff;color:#1d2733}' +
     '#sc-bulk .scb-f .scb-u{color:#5f6b78}' +
-    '#sc-bulk .scb-go{flex:1 1 180px;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:38px;padding:0 14px;border-radius:19px;' +
-      'background:#2a9d4a;color:#fff;text-decoration:none;font-weight:500;white-space:nowrap}' +
-    '#sc-bulk .scb-go:hover{background:#238a40;color:#fff}' +
-    '#sc-bulk .scb-go.scb-vb{flex-basis:120px;background:#7360f2}' +
+    '#sc-bulk .scb-l{margin-left:4px;color:#5f6b78;font-size:13px}' +
+    '#sc-bulk .scb-k{display:flex;gap:8px;margin:8px 0 0}' +
+    '#sc-bulk .scb-go{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 10px;border-radius:20px;' +
+      'background:#2aabee;color:#fff;text-decoration:none;font-weight:500;white-space:nowrap}' +
+    '#sc-bulk .scb-go:hover{background:#229ed9;color:#fff}' +
+    '#sc-bulk .scb-go.scb-vb{background:#7360f2}' +
     '#sc-bulk .scb-go.scb-vb:hover{background:#5f4ce0}' +
     '#sc-bulk .scb-cb{margin:12px 0 0;padding:10px 0 0;border-top:1px dashed #cfe5cf}' +
     '#sc-bulk .scb-cb>span{display:block;margin:0 0 6px;color:#5f6b78;font-size:13px}' +
@@ -8929,10 +8931,12 @@ scModule(54, function () {
         '<p class="scb-p">' + TXT_PAY + '</p>' +
         '<div class="scb-f">' +
           '<input type="number" inputmode="numeric" min="' + min + '" step="1" value="' + min + '" aria-label="Кількість, шт.">' +
-          '<span class="scb-u">шт.</span>' +
-          (SC_CLIENT_BOT ? '<a class="scb-go" data-m="telegram" target="_blank" rel="noopener">' + TG + 'Отримати пропозицію</a>' : '') +
-          '<a class="scb-go scb-vb" data-m="viber">' + VB + 'Viber</a>' +
+          '<span class="scb-u">шт.</span><span class="scb-l">— отримати пропозицію:</span>' +
           '<p class="scb-e">Мінімум ' + min + ' шт. — для меншої кількості купуйте звичайно, кнопкою «Купити»</p>' +
+        '</div>' +
+        '<div class="scb-k">' +
+          (SC_CLIENT_BOT ? '<a class="scb-go" data-m="telegram" target="_blank" rel="noopener">' + TG + 'Telegram</a>' : '') +
+          '<a class="scb-go scb-vb" data-m="viber">' + VB + 'Viber</a>' +
         '</div>' +
         (LEAD_URL ? '<form class="scb-cb" novalidate><span>Немає месенджерів? Залиште телефон — передзвонимо з пропозицією</span>' +
           '<div class="scb-cr"><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" aria-label="Ваш телефон">' +
