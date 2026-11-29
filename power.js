@@ -224,7 +224,7 @@
       });
       if (o.alt.length > 1) {
         h += '<select data-k="sel" data-v="' + o.id + '" aria-label="Інша модель">' + o.alt.map(function (x) {
-          return '<option value="' + esc(x.it.u) + '"' + (x === o.cur ? ' selected' : '') + '>' + esc(x.it.n.replace(/^Портативна зарядна станція\s*|^Система резервного живлення\s*/, '')) + ' — ' + money(x.p) + ' (' + hrs(x.use / L.avg) + ')</option>';
+          return '<option value="' + esc(x.it.u) + '"' + (x === o.cur ? ' selected' : '') + '>' + esc(x.it.n.replace(/^Портативна зарядна станція\s*|^Система резервного живлення\s*(?:«все-в-одному»\s*)?/, '')) + ' — ' + money(x.p) + ' (' + hrs(x.use / L.avg) + ')</option>';
         }).join('') + '</select>';
       }
       h += '<div class="scpw__res"' + (o.short ? ' style="color:#b45309"' : '') + '>' + hrs(o.hours) + ' роботи для обраних приладів' + (o.short ? ' з ' + S.h + ' потрібних' : '') + '</div>' +
