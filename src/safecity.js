@@ -8824,7 +8824,7 @@ scModule(54, function () {
   // поріг для дешевих товарів (решта — 10 шт.)
   var BULK_MIN = { '74-00118': 20, '73-00559': 20, '73-01013': 20, '73-01022': 20, '73-01639': 20, '51-00134': 20, '51-00144': 20,
                    '74-00102': 50, '73-00604': 200, '69-00071': 500 };
-  var TXT_HEAD = 'гуртова ціна';
+  var TXT_HEAD = 'оптова ціна';
   var TXT_PAY = 'Оплата карткою, при отриманні або за рахунком — з ПДВ чи без';
 
   var CSS =
@@ -8946,7 +8946,7 @@ scModule(54, function () {
     function links() {
       var q = qty() || min;
       if (tg) tg.href = 'https://t.me/' + SC_CLIENT_BOT + '?start=bulk_' + art + '_' + q;
-      var txt = encodeURIComponent('Добрий день! Гуртовий запит: ' + name + ' (арт. ' + art + '), ' + q + ' шт.\n' + url);
+      var txt = encodeURIComponent('Добрий день! Оптовий запит: ' + name + ' (арт. ' + art + '), ' + q + ' шт.\n' + url);
       vb.href = 'viber://chat?number=%2B' + SC_PHONE + '&draft=' + txt;
       wa.href = 'https://wa.me/' + SC_PHONE + '?text=' + txt;
     }
