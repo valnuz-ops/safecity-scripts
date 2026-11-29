@@ -9095,3 +9095,64 @@ scModule(55, function () {
   // після інших блоків картки: вони стартують через scInit (idle + повтор через 2 с)
   scIdle(function () { setTimeout(scSafe(55, init), 3000); });
 });
+
+
+/* =====================================================================
+ * 56. Підбір резервного живлення (29.11.2026)
+ *     Покупець позначає прилади (газовий котел — першим) і скільки годин без світла — отримує
+ *     зарядні станції, Marstek Venus, ДБЖ 220 В з АКБ або інвертор 48 В з LiFePO4 з наявності, які впораються, і час роботи.
+ *     Лише рішення на акумуляторах; чого немає в наявності — не показується (рішення власника 29.11.2026).
+ *     Сам підбір — окремий файл power.js (правила там), вантажиться лише коли його відкрили:
+ *       • посилання з href="#power" будь-де на сайті або адреса …/#power;
+ *       • кнопка під заголовком категорій зарядних станцій, ДБЖ і систем накопичення енергії;
+ *       • вбудовано в текст сторінки: <div data-sc-power="1"></div>.
+ *     GA4: sc_power_open (from), sc_power_dev (dev, on), sc_power_add (value, option, hours, devices).
+ *     ВІДКАТ: SC_POWER_ON = false.
+ * ===================================================================== */
+var SC_POWER_ON = true;
+var SC_POWER_URL = 'https://valnuz-ops.github.io/safecity-scripts/power.js';
+
+scModule(56, function () {
+  'use strict';
+  if (!SC_POWER_ON) return;
+  var queue = null;
+  function load(cb) {
+    if (window.scPower) { cb(); return; }
+    if (!queue) {
+      queue = [];
+      var s = document.createElement('script');
+      s.src = SC_POWER_URL + '?v=' + encodeURIComponent(SC_BUILD); s.async = true;
+      s.onload = scSafe(56, function () { var q = queue; queue = []; q.forEach(function (f) { f(); }); });
+      s.onerror = function () { queue = null; };
+      document.head.appendChild(s);
+    }
+    queue.push(cb);
+  }
+  function open(from) { load(function () { if (window.scPower) window.scPower.open(from); }); }
+  window.scPowerOpen = open;
+
+  document.addEventListener('click', scSafe(56, function (e) {
+    var a = e.target.closest && e.target.closest('a[href$="#power"], [data-sc-power-open]');
+    if (!a) return;
+    e.preventDefault();
+    open(a.classList.contains('sc56-btn') ? 'category' : 'link');
+  }), true);
+  function hash() { if (/^#power$/.test(location.hash)) open('hash'); }
+  window.addEventListener('hashchange', scSafe(56, hash));
+
+  scReady(scSafe(56, function () {
+    hash();
+    var inl = document.querySelector('div[data-sc-power]');
+    if (inl) scIdle(scSafe(56, function () { load(function () { window.scPower.inline(inl); }); }));
+    // кнопка в категоріях зарядних станцій, ДБЖ і систем накопичення (не в картці товару)
+    var h1 = document.querySelector('h1');
+    if (h1 && !document.querySelector('[itemtype*="schema.org/Product"]') && document.querySelector('.j-catalog-card') &&
+        /^\s*(портативні зарядні станції|зарядні станції|джерела безперебійного живлення|дбж ups 220|дбж 220|системи накопичення енергії|портативные зарядные станции|зарядные станции|системы накопления энергии)/i.test(h1.textContent) &&
+        !inl && !document.querySelector('.sc56-btn')) {
+      scStyle('sc56-css', '.sc56-btn{display:inline-block;width:fit-content;max-width:100%;align-self:flex-start;margin:8px 0 12px;padding:9px 14px;border:1px solid #b9d8f2;border-radius:8px;background:#f1f8fe;color:#12609f;font-size:14px;font-weight:700;text-decoration:none;line-height:1.3}.sc56-btn:hover{background:#e3f0fb}');
+      var b = document.createElement('a');
+      b.className = 'sc56-btn'; b.href = '#power'; b.textContent = '🔋 Підібрати живлення для котла й техніки без світла';
+      h1.parentNode.insertBefore(b, h1.nextSibling);
+    }
+  }));
+});
