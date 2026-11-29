@@ -8983,7 +8983,7 @@ scModule(54, function () {
         if (!ph) { say('Вкажіть номер телефону, наприклад +380 50 123 45 67', false); tel.focus(); return; }
         if (hp.value) { say('Дякуємо! Менеджер зателефонує найближчим часом.', true); return; }   // бот заповнив приховане поле
         btn.disabled = true;
-        var body = JSON.stringify({ type: 'bulk', art: art, name: name, qty: q, phone: ph, url: url,
+        var body = JSON.stringify({ type: 'bulk', art: art, name: name, qty: q, phone: ph, url: url, price: price || 0,
           device: mob ? 'mobile' : 'desktop', build: SC_BUILD });
         fetch(LEAD_URL, { method: 'POST', mode: 'no-cors', keepalive: true, body: body,
           headers: { 'Content-Type': 'text/plain;charset=UTF-8' } })
