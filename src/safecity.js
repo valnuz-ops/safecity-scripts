@@ -8797,10 +8797,11 @@ scModule(53, function () {
  *     Лише в наявності. Під «Купити» (після «Або напишіть нам», блок 35). На мобільній згорнутий, на комп'ютері розгорнутий.
  *     Поріг: 10 шт., для дешевих — із BULK_MIN (партія від ~5 тис. грн). Ціна — «за запитом» (менеджер рахує сам).
  *     Telegram — клієнтський бот, start=bulk_<артикул>_<кількість> → менеджеру «📦 Гуртовий запит».
+ *     WhatsApp (29.11.2026) — wa.me/SC_PHONE з тим самим текстом, що й Viber.
  *     Viber (29.11.2026) — чат +SC_PHONE з готовим текстом «Гуртовий запит: товар, арт., N шт.» і посиланням.
  *     «Передзвоніть мені» (29.11.2026) — для тих, у кого немає месенджерів: телефон + кількість ідуть POST-ом
  *     у веб-застосунок «сторожа» (SC_HEALTH_URL, apps-script/health/Code.gs, type=bulk) → у Telegram власнику.
- *     Клік → подія sc_bulk_click (messenger: telegram / viber / callback), розгортання → sc_bulk_open.
+ *     Клік → подія sc_bulk_click (messenger: telegram / viber / whatsapp / callback), розгортання → sc_bulk_open.
  *     Рядок «Є питання? Telegram · Viber» прибрано 29.11.2026 — дублював кнопки пропозиції (рішення власника).
  *     (рядок «Або напишіть нам», блок 35, вимкнено 26.11.2026).
  * ===================================================================== */
@@ -8847,11 +8848,14 @@ scModule(54, function () {
     '#sc-bulk .scb-f .scb-u{color:#5f6b78}' +
     '#sc-bulk .scb-l{margin-left:4px;color:#5f6b78;font-size:13px}' +
     '#sc-bulk .scb-k{display:flex;gap:8px;margin:8px 0 0}' +
-    '#sc-bulk .scb-go{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 10px;border-radius:20px;' +
+    '#sc-bulk .scb-go{flex:1 1 0;min-width:0;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:40px;padding:0 6px;border-radius:20px;font-size:14px;' +
       'background:#2aabee;color:#fff;text-decoration:none;font-weight:500;white-space:nowrap}' +
     '#sc-bulk .scb-go:hover{background:#229ed9;color:#fff}' +
     '#sc-bulk .scb-go.scb-vb{background:#7360f2}' +
     '#sc-bulk .scb-go.scb-vb:hover{background:#5f4ce0}' +
+    '#sc-bulk .scb-go.scb-wa{background:#25d366}' +
+    '#sc-bulk .scb-go.scb-wa:hover{background:#1ebe5b}' +
+    '#sc-bulk .scb-go svg{flex:0 0 18px}' +
     '#sc-bulk .scb-cb{margin:12px 0 0;padding:10px 0 0;border-top:1px dashed #cfe5cf}' +
     '#sc-bulk .scb-cb>span{display:block;margin:0 0 6px;color:#5f6b78;font-size:13px}' +
     '#sc-bulk .scb-cr{display:flex;gap:8px;flex-wrap:wrap}' +
@@ -8871,6 +8875,8 @@ scModule(54, function () {
   var VB = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">' +
     '<path d="M9.3 6.6c-.3-.3-.8-.3-1.1 0l-.9.9c-.7.7-.8 1.9-.2 3.1 1.3 2.6 3.4 4.8 6.1 6.1 1.2.6 2.4.5 3.1-.2l.9-.9c.3-.3.3-.8 0-1.1l-1.7-1.5c-.3-.3-.8-.3-1.1 0l-.8.8c-1.4-.6-2.6-1.8-3.2-3.2l.8-.8c.3-.3.3-.8 0-1.1L9.3 6.6z" fill="#fff"/>' +
     '<path d="M13 6.3a4.8 4.8 0 0 1 4.7 4.7M13 8.3a2.8 2.8 0 0 1 2.7 2.7" fill="none" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></svg>';
+  // білий значок WhatsApp
+  var WA = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="#fff" d="M12 2.2A9.8 9.8 0 0 0 3.6 17l-1.4 5 5.1-1.3A9.8 9.8 0 1 0 12 2.2zm0 17.9c-1.5 0-2.9-.4-4.2-1.1l-.3-.2-3 .8.8-2.9-.2-.3A8.1 8.1 0 1 1 12 20.1zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.6 6.6 0 0 1-3.3-2.9c-.2-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.5-.3z"/></svg>';
   // куди йде «Передзвоніть мені»: веб-застосунок «сторожа» (обробник type=bulk). Порожньо — форма не показується
   var LEAD_URL = window.SC_LEAD_URL_TEST || SC_HEALTH_URL;
   var TG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M5.4 11.7l11.2-4.3c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z" fill="#fff"/></svg>';
@@ -8926,6 +8932,7 @@ scModule(54, function () {
         '<div class="scb-k">' +
           (SC_CLIENT_BOT ? '<a class="scb-go" data-m="telegram" target="_blank" rel="noopener">' + TG + 'Telegram</a>' : '') +
           '<a class="scb-go scb-vb" data-m="viber">' + VB + 'Viber</a>' +
+          '<a class="scb-go scb-wa" data-m="whatsapp" target="_blank" rel="noopener">' + WA + 'WhatsApp</a>' +
         '</div>' +
         (LEAD_URL ? '<form class="scb-cb" novalidate><span>Немає месенджерів? Залиште телефон — передзвонимо з пропозицією</span>' +
           '<div class="scb-cr"><input type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __" aria-label="Ваш телефон">' +
@@ -8934,13 +8941,14 @@ scModule(54, function () {
       '</div>';
 
     var head = box.querySelector('.scb-h'), inp = box.querySelector('input'), err = box.querySelector('.scb-e');
-    var tg = box.querySelector('[data-m="telegram"]'), vb = box.querySelector('[data-m="viber"]');
+    var tg = box.querySelector('[data-m="telegram"]'), vb = box.querySelector('[data-m="viber"]'), wa = box.querySelector('[data-m="whatsapp"]');
     function qty() { var q = parseInt(inp.value, 10); return q >= min && q <= 100000 ? q : 0; }
     function links() {
       var q = qty() || min;
       if (tg) tg.href = 'https://t.me/' + SC_CLIENT_BOT + '?start=bulk_' + art + '_' + q;
-      vb.href = 'viber://chat?number=%2B' + SC_PHONE + '&draft=' +
-        encodeURIComponent('Добрий день! Гуртовий запит: ' + name + ' (арт. ' + art + '), ' + q + ' шт.\n' + url);
+      var txt = encodeURIComponent('Добрий день! Гуртовий запит: ' + name + ' (арт. ' + art + '), ' + q + ' шт.\n' + url);
+      vb.href = 'viber://chat?number=%2B' + SC_PHONE + '&draft=' + txt;
+      wa.href = 'https://wa.me/' + SC_PHONE + '?text=' + txt;
     }
     links();
     head.addEventListener('click', function () {
@@ -8950,7 +8958,7 @@ scModule(54, function () {
       if (open) track('sc_bulk_open', { item_id: art });
     });
     inp.addEventListener('input', function () { err.style.display = 'none'; links(); });
-    [tg, vb].forEach(function (a) {
+    [tg, vb, wa].forEach(function (a) {
       if (!a) return;
       a.addEventListener('click', function (e) {
         var q = qty();
