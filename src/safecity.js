@@ -6878,6 +6878,13 @@ scModule(39, function () {
   }
   // ДБЖ для роутера: до недорогого роутера — найдешевший з наявних, а не перший у пошуку
   function upsR(note, cheap) { var r = R('дбж для роутера', 1, note, function (x) { return x.k === 'ДБЖ для роутерів'; }); r.cheap = cheap; return r; }
+  // 01.12.2026 (власник): до патч-панелі — найкоротший мережевий патч-корд з наявних (0.3–0.5 м, коли будуть; не довший за 1.5 м)
+  function cordLen(n) { var m = String(n).match(/(\d+(?:\.\d+)?)\s?м(?![а-яіїєa-z])/i); return m ? +m[1] : 99; }
+  function shortCordR(note) {
+    var r = R('патч-корд мережевий utp', 1, note, function (x) { return /^Патч-корд мережевий/i.test(x.n) && /RJ-45/i.test(x.n) && cordLen(x.n) <= 1.5; });
+    r.sort = function (a, b) { return cordLen(a.n) - cordLen(b.n) || (+a.p || 0) - (+b.p || 0); };
+    return r;
+  }
   function has(cart, re) { return cart.some(function (it) { return re.test(it.k + ' ' + it.n); }); }
   // аксесуар у «чужій» категорії (кронштейн у «Точках доступу», піддашок у «Відеопанелях») — до нього нічого не пропонуємо
   var ACC = /^(?:кронштейн|кріплення|піддашок|козирок|рамка|накладка|планка|куточок|монтажна|панель для|модуль|блок розеток|полиця|тримач)/i;
@@ -6976,7 +6983,8 @@ scModule(39, function () {
         // 01.12.2026 (власник): патч-панель Keystone продається порожньою — до неї модулі Keystone RJ45
         // (до неекранованої — лише UTP-модулі, STP — до екранованої)
         if (/^патч-панель/i.test(n) && /keystone/i.test(n)) return [R('модуль keystone rj45', 1, 'Панель без гнізд — модулі Keystone ставляться в кожен порт', function (x) { return /^модуль keystone/i.test(x.n) && (/неекранован/i.test(n) ? !/\bSTP\b/.test(x.n) : true); }),
-          R('патч-корд мережевий utp', 1, 'Від панелі до комутатора')];
+          shortCordR('Від панелі до комутатора')];
+        if (/^патч-панель/i.test(n)) return [shortCordR('Від панелі до комутатора')];
         if (!/^(?:комутаційна |серверна |телекомунікаційна |настінна |підлогова )*(?:шафа|стійка)/i.test(n)) return [];   // полиці, блоки розеток, замки — це вже доповнення
         // 18.11.2026: лише шафи 19″ (з «6U» тощо в назві) — у металеві бокси 210×235 мм 19″-обладнання не стане;
         // полиця «для шафи глибиною N мм» — лише якщо шафа не мілкіша (глибина — друге число «600x450x370»)
@@ -7124,7 +7132,8 @@ scModule(39, function () {
       }
       var res = api.search(r.q);
       if (res.partial) return;
-      var got = 0, list = r.cheap ? res.items.filter(function (x) { return x.s; }).sort(function (a, b) { return (+a.p || 0) - (+b.p || 0); }) : res.items;
+      var got = 0, list = r.cheap ? res.items.filter(function (x) { return x.s; }).sort(function (a, b) { return (+a.p || 0) - (+b.p || 0); })
+        : r.sort ? res.items.filter(function (x) { return x.s; }).sort(r.sort) : res.items;
       for (var i = 0; i < list.length && got < r.n && out.length < MAX; i++) {
         var x = list[i];
         if (!x.s || have[x.u] || kinds[kind(x.n)] || (r.f && !r.f(x))) continue;
