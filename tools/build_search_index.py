@@ -233,6 +233,18 @@ def main():
         it_.append(norm_text(it_[8]))                                   # wx — характеристики
         it_.append(ranges.get(code, ''))                                # r — діапазон ваги дверей, кг («25-60»)
         it_.append(qtys.get(code, ''))                                  # q — числові характеристики («pw:600,va:1000»)
+    # 01.12.2026: товари, яких ще немає в жодному фіді (без ціни / до появи у постачальника, напр. Choetech B901) —
+    # дописуються вручну в search/extra.json: [{"n": назва, "u": "/slug/", "b": бренд, "k": розділ, "c": артикул, "x": характеристики, "i": фото}]
+    extra_path = os.path.join(os.path.dirname(CODES), 'extra.json')
+    if os.path.exists(extra_path):
+        have = set(i[1] for i in items)
+        for e in json.load(open(extra_path, encoding='utf-8')):
+            if e.get('u') in have:
+                continue   # товар уже є у фіді — ручний запис не потрібен (видалити з extra.json)
+            it_ = [e['n'], e['u'], int(e.get('p', 0)), int(e.get('s', 0)), e.get('i', ''), e.get('b', ''), e.get('k', ''), e.get('c', ''), e.get('x', '')]
+            it_ += [norm_text(it_[0]), norm_text(it_[5] + ' ' + it_[6]), norm_text(it_[8]), '', e.get('q', '')]
+            items.append(it_)
+            print('extra item:', e['u'])
     if len(items) < 1000:
         sys.exit('too few items (%d) — keeping old index' % len(items))
     data = {'v': 2, 'f': ['n', 'u', 'p', 's', 'i', 'b', 'k', 'c', 'x', 'wn', 'wo', 'wx', 'r', 'q'], 'items': items}
