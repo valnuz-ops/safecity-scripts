@@ -6621,7 +6621,12 @@ scModule(37, function () {
       harvestLive(); applyLive(IDX);                           // картки Хорошопу на цій сторінці — найсвіжіша наявність
       var r = search(IDX, q);
       ga(q, r, 'page');
-      if (!r.total) return;                        // нічого — лишаємо результати Хорошопу
+      if (!r.total) {                              // нічого — лишаємо результати Хорошопу
+        // 01.12.2026: «SafeCity» у пошуку — посилання на контакти над порожньою видачею
+        var h1s = STORE_RE.test(q) && document.querySelector('h1');
+        if (h1s && !document.querySelector('.sc37-store')) h1s.insertAdjacentHTML('afterend', '<p class="sc37-note sc37-store">' + noteFor(q) + '</p>');
+        return;
+      }
       if (document.querySelector('.sc37-res')) return;
       // ПК: ховаємо .catalog__middle (фільтри + сітка), заголовок лишається; мобільна: у section.catalog
       // ховаємо все, крім заголовка й хлібних крихт
