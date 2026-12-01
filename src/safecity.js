@@ -8825,8 +8825,7 @@ scModule(52, function () {
 scModule(53, function () {
   'use strict';
   var EXPECT = {
-    '42-00248': 'орієнтовно наступного тижня',   // WGP UPS103C 16000mAh (22339)
-    '42-00317': 'орієнтовно наступного тижня'    // WGP UPS103C Quick Charge 20000mAh з БЖ (23948)
+    // 01.12.2026: WGP UPS103C 42-00248 (22339) і 42-00317 (23948) надійшли, «В наявності» — рядки прибрано
   };
   function init() {
     var m = document.querySelector('meta[itemprop="sku"]');
