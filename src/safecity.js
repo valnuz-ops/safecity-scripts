@@ -1931,7 +1931,7 @@ scModule(8, function () {
     if (/повербанк|павербанк|power\s?bank/i.test(type) && /для Starlink Mini/i.test(title) && whT) {
       return { mode: 'wh', wh: +whT, k: 0.85, maxW: 1e9, preset: { mini: 1 },
         devs: [{ id: 'mini', name: 'Starlink Mini', v: 30, hint: 'за даними Starlink у середньому 25–40 Вт' }],
-        sum: [['Starlink Mini (30 Вт)', 30]],
+        sum: [['Starlink Mini', 30]],
         formula: 'Розрахунково: ' + String(+whT).replace('.', ',') + ' Вт·год × 0.85 ÷ навантаження. Starlink Mini споживає в середньому 25–40 Вт; виробник повербанка вказує до 5 год роботи — за меншого навантаження.' };
     }
     if (/повербанк|павербанк|power\s?bank/i.test(type)) {
