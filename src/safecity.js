@@ -5515,6 +5515,14 @@ scModule(37, function () {
     [/(^|\s)eco\s+flow(?=\s|$)/gi, '$1ecoflow'],
     [/(^|\s)(?:foxsur|фоксур)(?=\s|$)/gi, '$1зарядний пристрій для акумуляторних батарей'],
     [/(^|\s)термо\s+(?:выключател\S*|вимикач\S*|реле)(?=\s|$)/gi, '$1термореле'],
+    // 01.12.2026: GA4 10.11–01.12, Україна — «індикатор» без «напруги», «пвс», «кабель 10квт», «колодка»,
+    // «конектори для віта пари», «DC на 16А» (автомат): раніше 0 результатів або HDMI / гучномовці / MC4
+    [/^\s*(?:[иі]ндикатор\S*|сигнал[иі]затор\S*)\s*$/gi, 'вольтметр'],
+    [/(^|\s)(?:пвс|ввг\S*|шввп|пвв)(?=\s|$)/gi, '$1кабель силовий'],
+    [/(^|\s)кабел\S*\s+(?:на\s+|для\s+)?\d+(?:[.,]\d+)?\s*(?:квт|kw|кв)(?=\s|$)/gi, '$1кабель силовий'],
+    [/(^|\s)(?:колодк\S*|клемник\S*|клемна\s+колодк\S*)(?=\s|$)/gi, '$1клеми'],
+    [/(^|\s)(?:конектор\S*|коннектор\S*|джек\S*|штекер\S*)\s+(?:для\s+|на\s+)?(?:в[иі]т\S*\s+пар\S*|rj\s?-?45|utp|lan|інтернет\S*|интернет\S*)(?=\s|$)/gi, '$1rj45'],
+    [/^(?!.*(?:блок|бж|живлен|питан|адаптер|кабел|ups|дбж|реле|сплітер|сплиттер|інжектор|инжектор))(.*(?:^|\s)dc(?:\s|$).*?(?:^|\s)(?:на\s+)?\d+\s*[аa](?=\s|$).*)$/i, function (m) { return /автомат/i.test(m) ? m : 'автоматичний вимикач ' + m; }],
     // 18.11.2026: кирилична «х» / «р» у характеристиках — «8х0.22», «авр 2р»; «gl inet» — бренд GL.iNet; «rj 45», «рж 45»
     [/(\d)\s*[хx]\s*(\d)/gi, '$1x$2'], [/(^|\s)([1-4])\s*р(?=\s|$)/gi, '$1$2p'], [/(^|\s)3\s*ф(?=\s|$)/gi, '$1 3 фази'],
     [/(^|\s)gl[\s.-]*i?net(?=\s|$)/gi, '$1gl.inet'], [/(^|\s)(?:rj|рж|rg)\s?-?\s?45(?=\s|$)/gi, '$1rj45'], [/(^|\s)li\s+time(?=\s|$)/gi, '$1litime'],
@@ -6221,6 +6229,9 @@ scModule(37, function () {
     [STORE_RE, 'SafeCity — це наш магазин.', ['/kontaktna-informatsiya/', 'Телефони, месенджери й графік роботи →']],
     [/(?:^|\s)(?:ecoflow|(?:е|э)ко\s*фло\S*)(?=\s|$)/i, 'Товарів EcoFlow у нас немає — показуємо схожі й сумісні (сонячні панелі з XT60 підходять до станцій EcoFlow).'],
     [/(?:^|\s)(?:foxsur|фоксур)(?=\s|$)/i, 'Зарядних пристроїв Foxsur у нас немає — показуємо зарядні для акумуляторів.'],
+    // 01.12.2026: GA4 10.11–01.12
+    [/(?:^|\s)(?:пвс|ввг\S*|шввп|пвв)(?=\s|$)/i, 'Кабелю ПВС / ВВГ для проводки в нас немає — показуємо силові мідні кабелі.'],
+    [/(?:^|\s)(?:конектор\S*|коннектор\S*|джек\S*|штекер\S*)\s+(?:для\s+|на\s+)?(?:в[иі]т\S*\s+пар\S*|rj\s?-?45|utp|lan|інтернет\S*|интернет\S*)(?=\s|$)/i, 'Окремих конекторів RJ-45 немає — є з\'єднувачі, модулі Keystone, кримпер і готові патч-корди.'],
     [/(?:^|\s)(?:co2|со2|co₂|вуглекисл\S*|углекисл\S*)(?=\s|$)/i, 'CO₂ вимірює датчик якості повітря.', ['/katalog/search/?q=' + encodeURIComponent('датчик чадного газу'), 'Захист від чадного газу (CO) — тут →']]
   ];
   function noteFor(q) {
@@ -6868,6 +6879,7 @@ scModule(38, function () {
  *     Ajax — датчики того ж кольору, до відеодомофону — панель того ж бренду й типу (IP / аналог)…
  *     21.11.2026: АВР / перемикачі, реле напруги, ПЗІП AC і DC — те саме, що на картці (блок 19).
  *     Товари — з індексу пошуку (блок 37), лише в наявності, яких ще немає в кошику, до 4 шт.
+ *     01.12.2026: у кошику — до 2 шт., по одному з двох найпотрібніших правил (4 показували — додавали ≈3 %).
  *     «До кошика» — штатний AjaxCart.appendProduct Хорошопу; id товару беремо зі сторінки товару
  *     (j-buy-button-widget-<id>) у мить натискання. Не вийшло — відкриваємо сторінку товару.
  *     GA4: sc_upsell_view, sc_upsell_add.
@@ -6929,17 +6941,17 @@ scModule(39, function () {
     switch (k) {
       case 'Відеокамери':
         // 17.11.2026: Ajax IndoorCam — слоту microSD немає, запис лише в Ajax NVR або хмару
-        if (b === 'Ajax' && /indoorcam/i.test(n)) return [!has(cart, /nvr|реєстратор/i) && R('відеореєстратор ajax nvr', 1, 'Запис камери Ajax (microSD у камері немає)')];
+        if (b === 'Ajax' && /indoorcam/i.test(n)) return [!has(cart, /nvr|реєстратор/i) && R('відеореєстратор ajax nvr', 1, 'Запис камери Ajax (microSD у камері немає)', sameColor(n))];
         if (/wi-?fi|imou|ezviz/i.test(n)) return [R("карта пам'яті microsd", 2, NOTE.sd),
           !has(cart, /дбж для роутер/i) && upsR('Камера працює, поки працює роутер, — ДБЖ тримає Wi-Fi без світла', true)];
-        if (ip) return [b === 'Ajax' && !has(cart, /nvr|реєстратор/i) && R('відеореєстратор ajax nvr', 1, 'Запис камер Ajax'), noSwitch && poeR(cart), R('кабель вита пара utp cat5e', 1, NOTE.utp), R('патч-корд мережевий utp', 1, NOTE.patch)];
+        if (ip) return [b === 'Ajax' && !has(cart, /nvr|реєстратор/i) && R('відеореєстратор ajax nvr', 1, 'Запис камер Ajax', sameColor(n)), noSwitch && poeR(cart), R('кабель вита пара utp cat5e', 1, NOTE.utp), R('патч-корд мережевий utp', 1, NOTE.patch)];
         return [R('блок живлення 12v', 1, 'Живлення камер 12 В'), R('кабель коаксіальний rg-59', 1, 'Кабель від камери до реєстратора')];
       case 'Відеореєстратори':
         if (/^Нагрудний/.test(n)) return [];
         return [R('жорсткий диск purple', 2, NOTE.hdd), ip && !/poe/i.test(n) && noSwitch && R('poe-комутатор некерований', 1, NOTE.poe), R('кабель hdmi 2.0', 1, NOTE.hdmi)];
       case 'Відеодомофони':
         // відеодзвінок сам по собі, замок і панель йому не потрібні; Ajax DoorBell пише лише в Ajax NVR або хмару (17.11.2026)
-        if (/^відеодзвінок|дзвінок/i.test(n)) return b === 'Ajax' && !has(cart, /nvr|реєстратор/i) ? [R('відеореєстратор ajax nvr', 1, 'Запис з дзвінка (або хмара Ajax)')] : [];
+        if (/^відеодзвінок|дзвінок/i.test(n)) return b === 'Ajax' && !has(cart, /nvr|реєстратор/i) ? [R('відеореєстратор ajax nvr', 1, 'Запис з дзвінка (або хмара Ajax)', sameColor(n))] : [];
         return [R('відеопанель ' + b, 2, 'Панель того ж бренду', function (x) { return isIp(x) === ip && x.k === 'Відеопанелі' && !ACC.test(x.n); }),
           noLock && lockR(NOTE.lock), R("карта пам'яті microsd", 1, 'Запис відвідувачів (якщо є слот microSD)')];
       case 'Відеопанелі':
@@ -7123,7 +7135,10 @@ scModule(39, function () {
     return out;
   }
 
-  function pick(api, inCart) {
+  // 01.12.2026: у кошику — до 2 товарів, по одному з різних правил (диск до реєстратора + PoE, а не 2 диски й кабелі):
+  // GA4 10.11–01.12 — 106 покупців бачили 4 пропозиції, додали лише 3. На картці (блок 55) — як було, до 4.
+  function pick(api, inCart, opt) {
+    var max = opt && opt.max || MAX, one = !!(opt && opt.one);
     // «тип» = перші три слова назви: якщо в кошику вже є «Кабель HDMI 2.0», інший такий не пропонуємо
     function kind(n) { return String(n).toLowerCase().split(/\s+/).slice(0, 3).join(' '); }
     var have = {}, kinds = {}, out = [];
@@ -7137,7 +7152,7 @@ scModule(39, function () {
       lists.forEach(function (l) { if (l[round]) queue.push(l[round]); });
     var seenQ = {};
     queue.forEach(function (r) {
-      if (!r || out.length >= MAX) return;
+      if (!r || out.length >= max) return;
       // 11.11.2026: той самий запит від кількох товарів кошика (4 IP-камери → 4 PoE-комутатори) — лише раз
       if (r.q) { if (seenQ[r.q]) return; seenQ[r.q] = 1; }
       if (r.u) {                                        // конкретний товар за посиланням
@@ -7149,7 +7164,7 @@ scModule(39, function () {
       if (res.partial) return;
       var got = 0, list = r.cheap ? res.items.filter(function (x) { return x.s; }).sort(function (a, b) { return (+a.p || 0) - (+b.p || 0); })
         : r.sort ? res.items.filter(function (x) { return x.s; }).sort(r.sort) : res.items;
-      for (var i = 0; i < list.length && got < r.n && out.length < MAX; i++) {
+      for (var i = 0; i < list.length && got < (one ? 1 : r.n) && out.length < max; i++) {
         var x = list[i];
         if (!x.s || have[x.u] || kinds[kind(x.n)] || (r.f && !r.f(x))) continue;
         have[x.u] = 1; kinds[kind(x.n)] = 1; out.push({ it: x, note: r.note }); got++;
@@ -7162,11 +7177,13 @@ scModule(39, function () {
     var api = window.scSearchApi;
     return api ? pick(api, urls.map(api.byUrl).filter(Boolean)) : [];
   };
-  window.SC_UPSELL_TEST = function (urls) {
+  var CART_OPT = { max: 2, one: true };
+  // SC_UPSELL_TEST([url, …]) — як у кошику; SC_UPSELL_TEST([…], true) — як на картці товару
+  window.SC_UPSELL_TEST = function (urls, card) {
     var api = window.scSearchApi;
     if (!api) return 'немає пошуку';
     var cart = urls.map(api.byUrl).filter(Boolean);
-    return pick(api, cart).map(function (p) { return p.it.n.slice(0, 50) + ' — ' + p.note; });
+    return pick(api, cart, card ? null : CART_OPT).map(function (p) { return p.it.n.slice(0, 50) + ' — ' + p.note; });
   };
 
   // id товару для AjaxCart — зі сторінки товару (читаємо потік до першої появи j-buy-button-widget-<id>)
@@ -7227,7 +7244,7 @@ scModule(39, function () {
         // (parentElement = null → TypeError insertBefore). Тоді просто пробуємо ще раз зі свіжим DOM.
         if (!anchor.isConnected || !anchor.parentElement) { setTimeout(scSafe(39, inject), 300); return; }
         var inCart = urls.map(api.byUrl).filter(Boolean);
-        var items = pick(api, inCart);
+        var items = pick(api, inCart, CART_OPT);
         var cur = cart.querySelector('.sc39');
         if (cur) cur.remove();
         if (!items.length) { emptyKey = key; return; }
