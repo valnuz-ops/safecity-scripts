@@ -7516,6 +7516,10 @@ scModule(42, function () {
   }
   function amps(x) { var m = (' ' + (x.wn || '') + ' ').match(/ (\d+(?:\.\d+)?)a /); return m ? parseFloat(m[1]) : 0; }
   function type(x) {
+    // 01.12.2026: PoE-пристрої — тип з назви: у постачальника буває порожній (Dahua PFT1200) або хибний
+    // (сплітер NVC-PD45 = «PoE-подовжувач») — до сплітера пропонувався інжектор
+    var pn = String(x.n || '').toLowerCase().match(/^(?:пасивний )?poe-(сплітер|інжектор|розширювач)/);
+    if (pn) return 'poe-' + pn[1];
     var w = String(x.wx || '').split(' ');
     if (!w[0]) return '';
     return TECH[w[0]] && w[1] && w[1].indexOf('відеокамера') !== -1 ? w[0] + '-' + w[1] : w[0];
