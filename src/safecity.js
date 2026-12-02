@@ -8207,10 +8207,11 @@ scModule(48, function () {
   // мітка Хорошопа «с. Львів (Дніпропетровська обл., Криворізький р-н.)» → { kind, base, rest }
   function parseLabel(t) {
     t = String(t || '').trim();
-    var m = t.match(/^(м\.|с\.|смт\.?|с-ще|сщ\.)\s*([^(]+?)\s*(?:\((.*)\))?$/i);
+    // крапка після «с-ще»/«смт»/«сщ» необов'язкова: Хорошоп пише «с-ще. Близнюки (Харківська обл., …)» (02.12.2026)
+    var m = t.match(/^(с-ще|смт|сщ|м|с)(?:\.\s*|\s+)([^(]+?)\s*(?:\((.*)\))?$/i);
     if (!m) return { kind: '', base: t.replace(/\s*\(.*$/, ''), rest: '' };
     var k = m[1].toLowerCase();
-    return { kind: k === 'м.' ? 'м' : k === 'с.' ? 'с' : 'смт', base: m[2], rest: m[3] || '' };
+    return { kind: k === 'м' ? 'м' : k === 'с' ? 'с' : 'смт', base: m[2], rest: m[3] || '' };
   }
   function norm(s) { return String(s || '').toLowerCase().replace(/[’'`ʼ]/g, '').replace(/\s+/g, ' ').trim(); }
 
