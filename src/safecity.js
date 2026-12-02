@@ -6183,12 +6183,31 @@ scModule(37, function () {
             }
             applyLive(IDX);                                    // з карток сайту — найсвіжіше, поверх stock.json
             document.documentElement.classList.add('sc-srch');
+            document.documentElement.classList.remove('sc-srch-wait');
             // кожен очікувач — окремо: помилка в одному (блоки 39, 42, 46…) не зупиняє решту
             waiters.splice(0).forEach(function (f) { try { f(IDX); } catch (e) { scErr(37, e); } });
           }));
         }));
-      }))['catch'](function (e) { loading = null; scErr(37, e); });
+      }))['catch'](function (e) {
+        loading = null;
+        document.documentElement.classList.remove('sc-srch-wait');   // не вдалося — повертаємо підказки Хорошопу
+        if (dd && dd.querySelector('.sc37-wait')) hide();
+        scErr(37, e);
+      });
   }
+  // 02.12.2026: на новому комп'ютері (порожній кеш) індекс вантажився лише з фокусом у полі пошуку —
+  // ~5 с покупець бачив підказки Хорошопу (замки на «павербанк старлінк»). Тепер вантажимо заздалегідь:
+  // після завантаження сторінки, коли браузер вільний (не на 2G / «економії трафіку»), і при наведенні/дотику до поля.
+  (function () {
+    var c = navigator.connection || {};
+    if (c.saveData || /(^|-)2g$/.test(c.effectiveType || '')) return;
+    function pre() { (window.requestIdleCallback || function (f) { setTimeout(f, 300); })(function () { load(); }, { timeout: 4000 }); }
+    if (document.readyState === 'complete') setTimeout(pre, 1500);
+    else window.addEventListener('load', function () { setTimeout(pre, 1500); });
+  })();
+  ['pointerover', 'touchstart'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { if (!IDX && !loading && e.target.matches && e.target.matches('input[name="q"]')) load(); }, { passive: true, capture: true });
+  });
   // для блоку 39 (доповнення в кошику)
   window.scSearchApi = {
     load: load,
@@ -6349,7 +6368,7 @@ scModule(37, function () {
   function histClear() { try { localStorage.removeItem(HIST_KEY); } catch (e) {} }
 
   scStyle('sc37-css', [
-    'html.sc-srch .search-results{display:none!important}',
+    'html.sc-srch .search-results,html.sc-srch-wait .search-results{display:none!important}',
     '.sc37-dd{position:absolute;z-index:10050;background:#fff;border:1px solid #e3e3e3;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.12);overflow:auto;font-size:14px;line-height:1.3;text-align:left}',
     '.sc37-dd a{display:flex;align-items:center;gap:10px;padding:8px 12px;color:#222;text-decoration:none;border-bottom:1px solid #f1f1f1}',
     '.sc37-dd a:hover,.sc37-dd a.is-active{background:#f3f8f3}',
@@ -6495,7 +6514,14 @@ scModule(37, function () {
     var q = input.value.trim();
     clearTimeout(timer);
     if (q.length < 2) return q.length ? hide() : showHist(input);
-    timer = setTimeout(function () { load(scSafe(37, function () { if (input.value.trim() === q) render(input, q); })); }, 120);
+    // індекс ще вантажиться — не показуємо підказки Хорошопу (вони часто не про те), а «Шукаємо…»
+    if (!IDX) {
+      document.documentElement.classList.add('sc-srch-wait');
+      ensureDd(); ddInput = input;
+      dd.innerHTML = '<div class="sc37-none sc37-wait">Шукаємо «' + esc(q.slice(0, 40)) + '»…</div>';
+      dd.style.display = 'block'; active = -1; place(input);
+    }
+    timer = setTimeout(function () { load(scSafe(37, function () { if (input.value.trim() === q) render(input, q); })); }, IDX ? 120 : 0);
   }
   // фото не відкрилось (застаріла мініатюра) — заглушка замість «битої» картинки
   document.addEventListener('error', function (e) {
