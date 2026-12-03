@@ -3171,6 +3171,7 @@ scModule(19, function () {
     dKit:  { url: '/systema-nakopychennia-enerhii-invertor-ta-batareia-marstek-venus-d-potuzhnist-2-2-kvt-ener/', note: 'Комплект Venus D · інвертор + батарея 2,56 кВт·год' },
     ct:    { url: '/rozumnyi-lichilnyk-ct002-marstek/', note: 'Лічильник CT002 · для режиму власного споживання' },
     db63:  { url: '/smartboks-odnofaznyi-marstek-db63s-dlia-keruvannia-systemamy-nakopychennia-enerhii-serii-marstek-venus/', note: 'Смартбокс DB63S · до 4 Venus паралельно' },
+    db63m: { url: '/smartboks-odnofaznyi-marstek-db63s-dlia-keruvannia-systemamy-nakopychennia-enerhii-serii-marstek-venus/', note: 'Смартбокс DB63S · до 2 Venus E Mini, весь будинок' },
     m4:    { url: '/mikroinvertor-dlia-soniachnykh-panelei-2kw-marstek-m4-2000-saturn-m-4-mppt-on-grid/', note: 'Мікроінвертор 2 кВт · 4 панелі' },
     m2:    { url: '/mikroinvertor-dlia-soniachnykh-panelei-1kw-marstek-m2-1000-saturn-m-2-mppt-on-grid/', note: 'Мікроінвертор 1 кВт · 2 панелі' }
   };
@@ -3365,7 +3366,7 @@ scModule(19, function () {
       if (/Venus E Mini/i.test(t)) return {
         title: '🧩 Підберіть до Venus E Mini',
         text: 'Лічильник CT002 — для режиму власного споживання: система заряджається надлишком сонячної станції і покриває споживання будинку (ставиться в щитку). Смартбокс DB63S — щоб від батареї працював увесь будинок, до 2 Venus E Mini. Сонячні панелі підключають через мікроінвертор Marstek (купується окремо):',
-        list: [MS.ct, MS.db63, MS.m2, MS.m4], max: 4
+        list: [MS.ct, MS.db63m, MS.m2, MS.m4], max: 4
       };
       if (/Venus (E 3\.0|C)\b/i.test(t)) return {
         title: '🧩 Підберіть до системи Marstek',
