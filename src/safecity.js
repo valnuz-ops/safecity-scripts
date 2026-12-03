@@ -3077,6 +3077,8 @@ scModule(18, function () {
  *       мікроінвертори Saturn-M → ці системи; лічильник CT002 ↔ Venus E 3.0, E Mini, C, D, A; смартбокс DB63S → Venus E 3.0, C, E Mini.
  *       Venus E Mini (03.12.2026): CT002/CT003 і Shelly — інструкція MST-BIE2-1500; однофазний SmartBox, до 2 шт. —
  *       marstekenergy.com/products/marstek-venus-e-mini (EU-сторінка пише «до 3» — беремо marstekenergy.com, рішення 05.11).
+ *       Venus X (03.12.2026): лише CT002 (marstekenergy.com: Venus X — з «MARSTEK Smart Meter», CT002 — сумісний із серією VENUS);
+ *       DB63S не пропонуємо (резерв усього будинку вбудований), Saturn-M — ні (рішення власника), модулів розширення в каталозі немає.
  *     • Нагрудні реєстратори RECODA ↔ кріплення під серію (з назв і поля «Сумісність» постачальника, 11.11.2026):
  *       M502B → нагрудне кріплення, затискач на плече, кліпса M502; M505B → те саме для M505;
  *       кронштейн на лобове скло — «для нагрудних реєстраторів RECODA» (за даними постачальника, гвинт 1/4″ UNC);
@@ -3164,6 +3166,7 @@ scModule(19, function () {
     ve3:   { url: '/systema-nakopychennia-enerhii-all-in-one-venus-e-3.0-marstek/', note: 'Venus E 3.0 · 5,12 кВт·год, 2,5 кВт' },
     vc:    { url: '/systema-nakopychennia-enerhii-all-in-one-venus-c-marstek/', note: 'Venus C · 2,56 кВт·год, 2,5 кВт' },
     vmini: { url: '/systema-nakopychennia-enerhii-all-in-one-venus-e-mini-marstek/', note: 'Venus E Mini · 2 кВт·год, 1,5 кВт' },
+    vx:    { url: '/systema-nakopychennia-enerhii-all-in-one-venus-x-marstek/', note: 'Venus X · 10 кВт·год, 6 кВт, резерв усього будинку' },
     va:    { url: '/systema-rezervnoho-zhyvlennia-invertor-ta-batareia-vse-v-odnomu-marstek-venus-a-potuzhnist/', note: 'Venus A · 2,12 кВт·год, свій сонячний вхід' },
     aBat:  { url: '/dodatkova-batareia-marstek-mst-e2-0st-do-systemy-nakopychennia-enerhii-marstek-venus-a-2-1/', note: 'Батарея Venus A · 2,12 кВт·год, до 5 шт.' },
     dInv:  { url: '/invertor-marstek-mst-hi-2200-do-systemy-nakopychennia-enerhii-marstek-venus-d-2-2-kvt-ip65/', note: 'Інверторний модуль Venus D · 2,2 кВт, 4 MPPT' },
@@ -3356,7 +3359,7 @@ scModule(19, function () {
       if (/CT002/i.test(t)) return {
         title: '🔋 Системи Marstek для цього лічильника',
         text: 'Лічильник потрібен для режиму власного споживання: система бачить споживання будинку. Сумісні системи Marstek:',
-        list: [MS.ve3, MS.vmini, MS.dKit, MS.va, MS.vc], max: 4
+        list: [MS.ve3, MS.vmini, MS.vx, MS.dKit, MS.va, MS.vc], max: 4
       };
       if (/\bM[24]-\d{4}\b|Saturn-M/i.test(t)) return {
         title: '🔋 Накопичувати енергію панелей',
@@ -3367,6 +3370,11 @@ scModule(19, function () {
         title: '🧩 Підберіть до Venus E Mini',
         text: 'Лічильник CT002 — для режиму власного споживання: система заряджається надлишком сонячної станції і покриває споживання будинку (ставиться в щитку). Смартбокс DB63S — щоб від батареї працював увесь будинок, до 2 Venus E Mini. Сонячні панелі підключають через мікроінвертор Marstek (купується окремо):',
         list: [MS.ct, MS.db63m, MS.m2, MS.m4], max: 4
+      };
+      if (/Venus X\b/i.test(t)) return {
+        title: '🧩 Підберіть до Venus X',
+        text: 'Лічильник CT002 — для режиму власного споживання: Venus X підлаштовує заряд і розряд під споживання будинку (за даними Marstek; ставиться в щитку). Смартбокс не потрібен — резерв усього будинку до 6 кВт уже вбудований:',
+        list: [MS.ct]
       };
       if (/Venus (E 3\.0|C)\b/i.test(t)) return {
         title: '🧩 Підберіть до системи Marstek',
