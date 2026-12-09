@@ -9256,3 +9256,37 @@ scModule(56, function () {
     }
   }));
 });
+
+
+/* =====================================================================
+ * 57. Оформлення замовлення → приховати службові способи оплати (09.12.2026)
+ *     «Післяплата (ФОП дружини)» (id 34) увімкнена в Хорошопі лише для того, щоб її можна було
+ *     вибрати в адмінці; покупцям її не показуємо. Десктоп — список selectboxit (li[data-val]),
+ *     мобільний — звичайний <select>: там прибираємо <option>.
+ * ===================================================================== */
+scModule(57, function () {
+  'use strict';
+  if (location.pathname.indexOf('/checkout') === -1) return;
+  var HIDE = ['34'];
+  var SEL = 'select[name="Payment[payment_type]"]';
+  scStyle('sc57-css', HIDE.map(function (v) {
+    return '.selectboxit-options li[data-val="' + v + '"],' + SEL + ' option[value="' + v + '"]';
+  }).join(',') + '{display:none!important}');
+  function fix() {
+    [].forEach.call(document.querySelectorAll(SEL), function (s) {
+      var boxit = s.nextElementSibling && /selectboxit/.test(s.nextElementSibling.className);
+      HIDE.forEach(function (v) {
+        var o = s.querySelector('option[value="' + v + '"]');
+        if (!o) return;
+        if (s.value === v) {                                   // раптом вибрано — повертаємо на перший
+          s.value = s.options[0].value;
+          s.dispatchEvent(new Event('change', { bubbles: true }));
+          try { if (window.jQuery) window.jQuery(s).trigger('change').data('selectBox-selectBoxIt') && window.jQuery(s).data('selectBox-selectBoxIt').refresh(); } catch (e) {}
+        }
+        if (!boxit) o.parentNode.removeChild(o);                // мобільний <select>: CSS на <option> не діє в iOS
+      });
+    });
+  }
+  fix();
+  scReady(scSafe(57, function () { fix(); setInterval(scSafe(57, fix), 700); }));
+});
