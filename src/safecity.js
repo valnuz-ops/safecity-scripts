@@ -897,19 +897,23 @@ scModule(1, function () {
 
 
 /* =====================================================================
- * 2. Картка ДБЖ для роутера без БП у комплекті → попередження + посилання на БП 12 В 2–3 А
- *    (10.12.2026 картки двох БП прибрано: за 18 днів жодного кліку)
+ * 2. Картка ДБЖ для роутера без БП у комплекті → пропонуємо БП 12 В 2/3 А
+ *    (10.12.2026 картки БП прибирали за статистикою — власник попросив повернути)
  * ===================================================================== */
 scModule(2, function () {
   'use strict';
 
   var CFG = {
+    picks: [
+      { url: '/blok-zhyvlennia-krf-1202ps-kraft-12v-2a/', note: '2 А — для більшості роутерів' },
+      { url: '/blok-zhyvlennia-krf-1203ps-kraft-12v-3a/', note: '3 А — із запасом: живить роутер і заряджає ДБЖ одночасно' }
+    ],
     allUrl: '/bloky-zhyvlennia-12-24-48v/filter/presence=1;tipVikonannja=6;vixdnaNapruga=1;vixdniyStrum=8,11/'
   };
 
   var C = scBem('sc-psu');
   var CSS = scPickCss('sc-psu', C) +
-    '#sc-psu a.sc-psu__all{display:inline-block;margin-top:0;font-size:13px;color:#2b7de9;text-decoration:none}' +
+    '#sc-psu a.sc-psu__all{display:inline-block;margin-top:10px;font-size:13px;color:#2b7de9;text-decoration:none}' +
     '#sc-psu a.sc-psu__all:hover{text-decoration:underline}';
 
   var langPrefix = SC_LANG;
@@ -933,6 +937,11 @@ scModule(2, function () {
     return true;
   }
 
+  // тут ховаємо лише «немає»; «під замовлення» показуємо (на відміну від блоків 3 і 19)
+  function loadProduct(pick) {
+    return scPickLoad(pick, function (p) { return !/немає|нет в наличии/i.test(p.avail); });
+  }
+
   function init() {
     if (document.getElementById('sc-psu')) return;
     var anchor = scAnchor();
@@ -944,11 +953,15 @@ scModule(2, function () {
     box.innerHTML =
       '<div class="sc-psu__title">⚡ Блок живлення не входить у комплект</div>' +
       '<div class="sc-psu__text">Для роботи ДБЖ потрібен адаптер 12 В на 2–3 А. Якщо старий БП роутера має менший струм — краще взяти новий.</div>' +
+      '<div class="sc-psu__list"></div>' +
       '<a class="sc-psu__all" href="' + langPrefix + CFG.allUrl + '">Усі блоки живлення 12 В 2–3 А →</a>';
     anchor.parentNode.insertBefore(box, anchor.nextSibling);
 
-    // 10.12.2026: картки БП прибрано (22.11–10.12: 32 відвідувачі побачили блок, жодного кліку) —
-    // лишаються попередження й посилання на всі БП 12 В 2–3 А
+    var list = box.querySelector('.sc-psu__list');
+    scNear(box, function () { Promise.all(CFG.picks.map(loadProduct)).then(function (items) {
+      items.filter(Boolean).forEach(function (p) { list.appendChild(scItem(p, C)); });
+      if (!list.children.length) list.remove();
+    }); });
   }
 
   scInit(2, init);
