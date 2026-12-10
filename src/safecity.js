@@ -7933,6 +7933,9 @@ scModule(47, function () {
  *     GA4: sc_npmap_open, sc_npmap_pick (result: ok / fail / foreign).
  *     20.11.2026: місто з карти не знаходилось (десктоп) — перед пошуком шлемо полю подію input;
  *     «✓ Обрано» зникає, якщо відділення у формі змінили; підказка без «нижче», з назвою поля.
+ *     10.12.2026: однакові назви в різних областях (с-ще Шевченкове: Вінницька / Харківська) — віджет у
+ *     addressParts.region дає РАЙОН (часто старий), а область лише в address → беремо область з address;
+ *     якщо у списку міста потрібного відділення немає — пробуємо наступне місто з такою ж назвою (до 3).
  * ===================================================================== */
 scModule(48, function () {
   'use strict';
@@ -7997,20 +8000,35 @@ scModule(48, function () {
   }
   function norm(s) { return String(s || '').toLowerCase().replace(/[’'`ʼ]/g, '').replace(/\s+/g, ' ').trim(); }
 
-  function pickCity(items, d) {
+  // область і район з даних віджета. addressParts.region у НП — частіше район («Шевченківський район»),
+  // а область є лише в повній адресі: «63649, Україна, Харківська область, Шевченківський район, …»
+  function placeOf(d) {
+    var a = d.addressParts || {}, reg = '', dis = '';
+    if (/област/i.test(a.region || '')) reg = a.region;
+    else if (/район/i.test(a.region || '')) dis = a.region;
+    if (!reg) { var m = String(d.address || '').match(/(?:^|,)\s*([^,]+?)\s+область\s*(?:,|$)/i); if (m) reg = m[1]; }
+    if (!reg && d.region && d.region.name) reg = d.region.name;
+    if (!dis) { var k = String(d.address || '').match(/(?:^|,)\s*([^,]+?)\s+район\s*(?:,|$)/i); if (k) dis = k[1]; }
+    function stem(x) { x = norm(String(x || '').replace(/\s*(область|район)$/i, '')); return x.slice(0, Math.max(5, x.length - 3)); }
+    return { reg: reg ? stem(reg) : '', dis: dis ? stem(dis) : '' };
+  }
+
+  // усі пункти списку з потрібною назвою, від найімовірнішого
+  function rankCities(items, d) {
     var want = parseCity((d.settlement && d.settlement.name) || (d.addressParts && d.addressParts.city) || d.city);
-    var region = norm(((d.addressParts && d.addressParts.region) || '').replace(/\s*область$/i, ''));
-    var best = null, score = -1;
-    items.forEach(function (li) {
+    var P = placeOf(d), out = [];
+    items.forEach(function (li, i) {
       var L = parseLabel(li.textContent);
       if (norm(L.base) !== norm(want.base)) return;
-      var sc = 1;
+      var rest = norm(L.rest), sc = 1;
       if (want.kind && L.kind === want.kind) sc += 4;
-      if (region && norm(L.rest).indexOf(region.slice(0, Math.max(5, region.length - 3))) !== -1) sc += 2;
-      if (!L.rest) sc += 1;                                   // обласні центри — без уточнення в дужках
-      if (sc > score) { score = sc; best = li; }
+      if (P.reg && rest) sc += rest.indexOf(P.reg) !== -1 ? 3 : -3;   // інша область — в кінець черги
+      if (P.dis && rest && rest.indexOf(P.dis) !== -1) sc += 1;       // район (у НП буває старий — лише бонус)
+      if (!L.rest) sc += 1;                                           // обласні центри — без уточнення в дужках
+      out.push({ li: li, sc: sc, i: i });
     });
-    return best;
+    out.sort(function (a, b) { return b.sc - a.sc || a.i - b.i; });
+    return out.map(function (x) { return x.li; });
   }
 
   // Хорошоп оновлює блок доставки ajax-запитами — чекаємо, поки вони стихнуть (~0,6 с без запитів)
@@ -8024,55 +8042,75 @@ scModule(48, function () {
     return w && [].some.call(w.options, function (o) { return o.value === ref; }) && w;
   }
 
+  var MAX_TRY = 3;   // скільки однойменних міст пробуємо, якщо у списку відділень потрібного немає
+
+  // обрати місто (skip — скільки найімовірніших уже пробували); повертає true, якщо є ще кандидати
+  function chooseCity(want, d, skip, ref, setStage) {
+    if (!skip && (hasRef(ref) || sameCity(want))) return Promise.resolve(false);
+    var c = want;
+    var jq = $(), inp = document.getElementById('checkout-city');
+    if (!inp) return pickCityMobile(c, d, skip);
+    var ac = jq && jq(inp).data('ui-autocomplete');
+    if (!ac) return Promise.reject(new Error('no autocomplete'));
+    inp.value = c.base;
+    // без події input Хорошоп лишає в підказках 6 популярних міст і не шукає інші (20.11.2026)
+    inp.dispatchEvent(new Event('input', { bubbles: true }));
+    try { ac.menu.element[0].innerHTML = ''; } catch (x) {}
+    ac.search(c.base);
+    var more = false;
+    return wait(function () {
+      var r = rankCities([].slice.call(ac.menu.element[0].querySelectorAll('li')), d);
+      return r.length > skip && r;
+    }, 8000).then(function (r) {
+      setStage('місто: збереження');
+      var li = r[skip];
+      more = r.length > skip + 1;
+      var oldId = cityId(), same = norm(parseLabel(cityText()).base) === norm(c.base);
+      ac.menu.focus(null, jq(li)); ac.menu.select();
+      // чекаємо саме НОВЕ місто (старе id одразу є в полі; при повторній спробі назва та сама — порівнюємо id)
+      return wait(function () {
+        var id = cityId();
+        return id && (id !== oldId || (same && !skip)) && norm(parseLabel(cityText()).base) === norm(c.base);
+      }, 8000);
+    }).then(function () { return more; });
+  }
+
   function apply(d) {
     var ref = d.externalId;
     var t = d.divisionCategory === 'Postomat' ? TYPE.postomat : TYPE.branch;
     var want = parseCity((d.settlement && d.settlement.name) || (d.addressParts && d.addressParts.city) || d.city);
-    var stage = 'місто';
-    return Promise.resolve().then(function () {
-      if (hasRef(ref) || sameCity(want)) return;
-      var c = want;
-      var jq = $(), inp = document.getElementById('checkout-city');
-      if (!inp) return pickCityMobile(c, d);
-      var ac = jq && jq(inp).data('ui-autocomplete');
-      if (!ac) throw new Error('no autocomplete');
-      inp.value = c.base;
-      // без події input Хорошоп лишає в підказках 6 популярних міст і не шукає інші (20.11.2026)
-      inp.dispatchEvent(new Event('input', { bubbles: true }));
-      try { ac.menu.element[0].innerHTML = ''; } catch (x) {}
-      ac.search(c.base);
-      return wait(function () {
-        var items = [].slice.call(ac.menu.element[0].querySelectorAll('li'));
-        return items.length && pickCity(items, d);
-      }, 8000).then(function (li) {
-        stage = 'місто: збереження';
-        var oldId = cityId(), same = norm(parseLabel(cityText()).base) === norm(c.base);
-        ac.menu.focus(null, jq(li)); ac.menu.select();
-        // чекаємо саме НОВЕ місто (старе id одразу є в полі)
-        return wait(function () {
-          var id = cityId();
-          return id && (id !== oldId || same) && norm(parseLabel(cityText()).base) === norm(c.base);
-        }, 8000);
-      });
-    }).then(function () {
-      // поки Хорошоп оновлює доставку під нове місто, тип не міняємо — інакше лишається список старого міста (20.11.2026)
-      stage = 'оновлення доставки';
-      return settle(8000);
-    }).then(function () {
-      // тип доставки (відділення / поштомат) — коли місто вже є, інакше Хорошоп поле не приймає
-      stage = 'тип доставки';
-      var ts = typeSel();
-      if (ts && ts.value !== t) return wait(function () { return typeSel(); }, 5000).then(function (x) { setSelect(x, t); });
-    }).then(function () {
-      stage = 'список відділень';
-      return wait(function () { return hasRef(ref); }, 8000).catch(function () {
-        // запасний хід: список не оновився — ще раз дочекатися тиші й повторити тип доставки
-        return settle(5000).then(function () {
-          var x = typeSel(); if (x) setSelect(x, t);
-          return wait(function () { return hasRef(ref); }, 8000);
+    var stage = 'місто', tries = 0;
+    function setStage(s) { stage = s; }
+    function attempt(skip) {
+      var more = false;
+      tries = skip + 1;
+      stage = 'місто';
+      return chooseCity(want, d, skip, ref, setStage).then(function (m) {
+        more = !!m;
+        // поки Хорошоп оновлює доставку під нове місто, тип не міняємо — інакше лишається список старого міста (20.11.2026)
+        stage = 'оновлення доставки';
+        return settle(8000);
+      }).then(function () {
+        // тип доставки (відділення / поштомат) — коли місто вже є, інакше Хорошоп поле не приймає
+        stage = 'тип доставки';
+        var ts = typeSel();
+        if (ts && ts.value !== t) return wait(function () { return typeSel(); }, 5000).then(function (x) { setSelect(x, t); });
+      }).then(function () {
+        stage = 'список відділень';
+        return wait(function () { return hasRef(ref); }, 8000).catch(function () {
+          // запасний хід: список не оновився — ще раз дочекатися тиші й повторити тип доставки
+          return settle(5000).then(function () {
+            var x = typeSel(); if (x) setSelect(x, t);
+            return wait(function () { return hasRef(ref); }, more ? 4000 : 8000);
+          });
         });
+      }).catch(function (e) {
+        // відділення немає в цьому місті — мабуть, однойменне місто іншої області/району: беремо наступне
+        if (stage === 'список відділень' && more && skip + 1 < MAX_TRY) return attempt(skip + 1);
+        throw e;
       });
-    }).then(function () {
+    }
+    return attempt(0).then(function () {
       stage = 'вибір відділення';
       var w = whSel();
       setSelect(w, ref);
@@ -8086,7 +8124,7 @@ scModule(48, function () {
       var e = document.getElementById('sc33-wh-msg'); if (e) e.remove();
     }).catch(function (e) {
       var m = (e && e.message) || String(e);
-      throw new Error(m + ' @ ' + stage + ' | місто у формі: ' + (cityText() || '—'));
+      throw new Error(m + ' @ ' + stage + (tries > 1 ? ' (спроб міста: ' + tries + ')' : '') + ' | місто у формі: ' + (cityText() || '—'));
     });
   }
 
@@ -8122,7 +8160,9 @@ scModule(48, function () {
     return document.getElementById('checkout-city') || q('.j-delivery-city-select') || q('select[name="Recipient[delivery_city]"]');
   }
   // мобільна: відкриваємо шторку міста, шукаємо, клікаємо потрібний пункт (шторка закривається сама)
-  function pickCityMobile(c, d) {
+  function pickCityMobile(c, d, skip) {
+    skip = skip || 0;
+    var more = false;
     var sel = q('.j-delivery-city-select');
     if (!sel) return Promise.reject(new Error('no city control'));
     sel.click();
@@ -8135,12 +8175,15 @@ scModule(48, function () {
       return wait(function () {
         var items = [].filter.call(document.querySelectorAll('li.j-option-item'), function (l) { return l.offsetParent !== null; });
         var found = items.filter(function (l) { return /^(м|с|смт|с-ще|сщ)\.?\s/i.test(l.getAttribute('data-value') || l.textContent.trim()); });
-        return found.length && pickCity(found, d);
+        var r = rankCities(found, d);
+        return r.length > skip && r;
       }, 8000);
-    }).then(function (li) {
-      li.click();
-      return wait(function () { return cityId() && norm(parseLabel(cityText()).base) === norm(c.base); }, 8000);
-    }).catch(function (e) {
+    }).then(function (r) {
+      more = r.length > skip + 1;
+      var oldId = cityId();
+      r[skip].click();
+      return wait(function () { return cityId() && (!skip || cityId() !== oldId) && norm(parseLabel(cityText()).base) === norm(c.base); }, 8000);
+    }).then(function () { return more; }).catch(function (e) {
       var x = document.querySelector('.mm-opened [data-panel-close], .mm-opened .mm-navbar__btn');
       try { if (x && document.documentElement.classList.contains('mm-opened')) x.click(); } catch (z) {}
       throw e;
