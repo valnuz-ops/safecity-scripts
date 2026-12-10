@@ -897,22 +897,19 @@ scModule(1, function () {
 
 
 /* =====================================================================
- * 2. Картка ДБЖ для роутера без БП у комплекті → пропонуємо БП 12 В 2/3 А
+ * 2. Картка ДБЖ для роутера без БП у комплекті → попередження + посилання на БП 12 В 2–3 А
+ *    (10.12.2026 картки двох БП прибрано: за 18 днів жодного кліку)
  * ===================================================================== */
 scModule(2, function () {
   'use strict';
 
   var CFG = {
-    picks: [
-      { url: '/blok-zhyvlennia-krf-1202ps-kraft-12v-2a/', note: '2 А — для більшості роутерів' },
-      { url: '/blok-zhyvlennia-krf-1203ps-kraft-12v-3a/', note: '3 А — із запасом: живить роутер і заряджає ДБЖ одночасно' }
-    ],
     allUrl: '/bloky-zhyvlennia-12-24-48v/filter/presence=1;tipVikonannja=6;vixdnaNapruga=1;vixdniyStrum=8,11/'
   };
 
   var C = scBem('sc-psu');
   var CSS = scPickCss('sc-psu', C) +
-    '#sc-psu a.sc-psu__all{display:inline-block;margin-top:10px;font-size:13px;color:#2b7de9;text-decoration:none}' +
+    '#sc-psu a.sc-psu__all{display:inline-block;margin-top:0;font-size:13px;color:#2b7de9;text-decoration:none}' +
     '#sc-psu a.sc-psu__all:hover{text-decoration:underline}';
 
   var langPrefix = SC_LANG;
@@ -936,11 +933,6 @@ scModule(2, function () {
     return true;
   }
 
-  // тут ховаємо лише «немає»; «під замовлення» показуємо (на відміну від блоків 3 і 19)
-  function loadProduct(pick) {
-    return scPickLoad(pick, function (p) { return !/немає|нет в наличии/i.test(p.avail); });
-  }
-
   function init() {
     if (document.getElementById('sc-psu')) return;
     var anchor = scAnchor();
@@ -952,15 +944,11 @@ scModule(2, function () {
     box.innerHTML =
       '<div class="sc-psu__title">⚡ Блок живлення не входить у комплект</div>' +
       '<div class="sc-psu__text">Для роботи ДБЖ потрібен адаптер 12 В на 2–3 А. Якщо старий БП роутера має менший струм — краще взяти новий.</div>' +
-      '<div class="sc-psu__list"></div>' +
       '<a class="sc-psu__all" href="' + langPrefix + CFG.allUrl + '">Усі блоки живлення 12 В 2–3 А →</a>';
     anchor.parentNode.insertBefore(box, anchor.nextSibling);
 
-    var list = box.querySelector('.sc-psu__list');
-    scNear(box, function () { Promise.all(CFG.picks.map(loadProduct)).then(function (items) {
-      items.filter(Boolean).forEach(function (p) { list.appendChild(scItem(p, C)); });
-      if (!list.children.length) list.remove();
-    }); });
+    // 10.12.2026: картки БП прибрано (22.11–10.12: 32 відвідувачі побачили блок, жодного кліку) —
+    // лишаються попередження й посилання на всі БП 12 В 2–3 А
   }
 
   scInit(2, init);
@@ -7465,268 +7453,10 @@ scModule(40, function () {
 });
 
 /* =====================================================================
- * 42. Товар не в наявності → «Схожі в наявності» (14.11.2026, як модуль SmartAlt для OpenCart)
- *     Під кнопкою «Повідомити, коли з'явиться» (блок 16) — до 4 товарів тієї ж категорії, що є в наявності:
- *     спершу схожі за назвою (тип, серія, характеристики в назві), того ж бренду і з близькою ціною
- *     (0,5–2× ціни; якщо таких мало — 0,33–3×, далі — ні). 14.11: лише справді схожі — ≥ 2 спільні слова назви
- *     крім бренду; кабелі / патч-корди / шланги — не коротші й найближчі за довжиною, той самий переріз
- *     («1x25») чи роз'єм («5.5x2.1»); немає таких — блоку немає. Дані — індекс пошуку (блок 37, той самий файл, що й для
- *     пошуку й «До цього знадобиться», тож зайвого завантаження немає), наявність і ціна кожного показаного
- *     товару перевіряються по його сторінці (scProduct, кеш 1 год).
- *     Не показуємо в категоріях аксесуарів (кронштейни, коробки…): чужий кронштейн може не підійти.
- *     Посилання «Усі … в наявності» — остання категорія з хлібних крихт + filter/presence=1/.
- *     GA4: sc_alt_view (shown — скільки показали), sc_alt_click (pos, item_url).
- *     ВІДКАТ: SC_ALT_ON = false (або ?sc_alt=0 у адресі — лише в цьому браузері; ?sc_alt=1 — повернути).
+ * 42. «Схожі в наявності» на товарі не в наявності — ВИДАЛЕНО 10.12.2026
+ *     (22.11–10.12: 83 відвідувачі з України побачили, жодного кліку; за весь час — 2 кліки; картка перевантажена).
+ *     Код — в історії git (коміт до 10.12.2026), якщо знадобиться повернути.
  * ===================================================================== */
-var SC_ALT_ON = true;
-
-scModule(42, function () {
-  'use strict';
-  var flag = location.search.match(/[?&]sc_alt=([01])/);
-  try { if (flag) localStorage.setItem('sc_alt', flag[1]); } catch (e) {}
-  var local = (function () { try { return localStorage.getItem('sc_alt'); } catch (e) { return null; } })();
-  if (!(local === '1' || (SC_ALT_ON && local !== '0'))) return;
-
-  var SHOW = 4, CHECK = 8;
-  // аксесуари (кронштейни, коробки, козирки…) підходять лише до своєї моделі — «схожий» кронштейн іншої
-  // моделі може не підійти, тож у цих категоріях блок не показуємо
-  var SKIP_CAT = /кронштейн|аксесуар|монтаж|коробк|кріплен|козир|запчаст|корпус/i;
-
-  scStyle('sc42-css', [
-    '#sc-alt{margin:14px 0 0;padding:12px 14px;border:1px solid #e3e6ea;border-radius:10px;background:#fafbfc;font-size:14px;line-height:1.35}',
-    '#sc-alt .sc42__h{font-weight:700;font-size:15px;margin:0 0 2px}',
-    '#sc-alt .sc42__t{font-size:12.5px;color:#5f6b78;margin:0 0 10px}',
-    '#sc-alt .sc42__list{display:flex;flex-direction:column;gap:6px}',
-    '#sc-alt a.sc42__c{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid #e6e6e6;border-radius:8px;background:#fff;color:#1a1a1a;text-decoration:none;transition:border-color .15s}',
-    '#sc-alt a.sc42__c:hover{border-color:#2b7de9}',
-    '#sc-alt .sc42__c img{flex:0 0 48px;width:48px;height:48px;object-fit:contain}',
-    '#sc-alt .sc42__n{flex:1;min-width:0;font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
-    '#sc-alt .sc42__p{flex:0 0 auto;text-align:right;font-weight:700;font-size:14px;white-space:nowrap}',
-    '#sc-alt .sc42__s{display:block;font-size:11.5px;font-weight:400;color:#17b260}',
-    '#sc-alt a.sc42__all{display:inline-block;margin-top:10px;font-size:13px;color:#2b7de9;text-decoration:none}',
-    '#sc-alt a.sc42__all:hover{text-decoration:underline}'
-  ].join('\n'));
-
-  function ga(ev, p) { try { if (typeof window.gtag === 'function') window.gtag('event', ev, p); } catch (x) {} }
-  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function fmt(p) { return String(Math.round(p)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + ' грн'; }
-  function path() { return location.pathname.replace(/^\/(ru|en)\//, '/'); }
-  function toks(it) {
-    var s = {};
-    String(it.wn || it.n || '').toLowerCase().split(/[\s,()/«»"]+/).forEach(function (t) {
-      if (t.length >= 2 && !/^(для|з|із|та|і|на|під|в|у|до|від)$/.test(t)) s[t] = 1;
-    });
-    return s;
-  }
-  var LEN_CAT = /кабел|патч-корд|оптик|шланг|переход/i;
-  function len(it) {
-    var m = String(it.n || '').toLowerCase().match(/(?:^|[^\d.,])(\d+(?:[.,]\d+)?)\s?(?:м|m)(?![a-zа-яіїєґ])/);
-    return m ? parseFloat(m[1].replace(',', '.')) : 0;
-  }
-  function sect(it) {
-    return (String(it.n || '').toLowerCase().replace(/\s/g, '').match(/\d+(?:[.,]\d+)?[xх×]\d+(?:[.,]\d+)?/g) || []).sort().join(' ');
-  }
-  function firstWord(it) { return (String(it.wn || it.n || '').toLowerCase().match(/[a-zа-яіїєґ'’-]{3,}/) || [''])[0]; }
-
-  /* ---------- сумісність (14.11.2026, після перегляду підбору на всіх ~2 600 картках без наявності) ----------
-   * Схожий за назвою товар ще не означає, що він підходить замість. Відсікаємо:
-   * • інший тип пристрою — перше слово «Типу пристрою» постачальника (поле wx індексу): MHD/HDTVI-камера ≠ IP,
-   *   PTZ ≠ звичайна, відеодзвінок ≠ відеодомофон, кнопка вимикача ≠ тривожна кнопка, ковпачок ≠ патч-корд;
-   * • гірші характеристики: менше каналів / портів / Мп / А·год / mAh / Вт / Вт·год / ВА / ГБ / U / абонентів /
-   *   ваги дверей / діагоналі екрана (NVR 16 кан. → 8 кан., 8 Мп → 5 Мп, 20000 mAh → 10000);
-   * • інша напруга (клас 12 / 24 / 48 В: 12 ≈ 12,8, 48 ≈ 51,2); для запобіжників, автоматів, конекторів —
-   *   номінал не нижчий; БЖ / ДБЖ / зарядні — струм не менший; свинцево-кислотна ≠ LiFePO4;
-   * • вулична ↔ внутрішня, бездротове ↔ дротове, Outdoor ↔ Indoor; EM-Marine ≠ Mifare; NC ≠ NO;
-   *   автоматичні вимикачі — та сама кількість полюсів і струм.
-   * Перевірити з консолі: SC_ALT_PICK('/url-tovaru/') → назви підібраних. */
-  var GE = ['канал', 'порт', 'ah', 'mah', 'w', 'wh', 'va', 'gb', 'u', 'mp', 'ab', 'kg'];
-  var TECH = { ip: 1, hdtvi: 1, hdcvi: 1, ahd: 1, mhd: 1 };
-  var NOTW = '(?![a-zа-яіїєґ0-9])';
-  function qv(x, k) {
-    var m = (' ' + (x.q || '') + ' ').match(new RegExp(' ' + k + ':([\\d.]+) '));
-    return m ? parseFloat(m[1]) : 0;
-  }
-  function spec(x) {
-    if (x._sp) return x._sp;
-    var s = {};
-    String(x.wn || '').split(' ').forEach(function (t) {
-      var m = t.match(/^(\d+(?:\.\d+)?)(mp|канал|порт|v|ah|mah|w|kw|wh|kwh|va|kva|tb|gb|u)$/);
-      if (!m) return;
-      var v = parseFloat(m[1]), u = m[2];
-      if (u === 'kw' || u === 'kwh' || u === 'kva' || u === 'tb') { v *= 1000; u = u === 'kw' ? 'w' : u === 'kwh' ? 'wh' : u === 'kva' ? 'va' : 'gb'; }
-      if (!(u in s)) s[u] = v;
-    });
-    [['ch', 'канал'], ['pw', 'w'], ['ab', 'ab'], ['kg', 'kg']].forEach(function (p) {
-      var v = qv(x, p[0]);
-      if (v && !(p[1] in s)) s[p[1]] = v;
-    });
-    var inch = String(x.n || '').match(/(\d+(?:\.\d+)?)\s?(?:"|”|″|'')/);
-    if (inch) s.inch = parseFloat(inch[1]);
-    return (x._sp = s);
-  }
-  function vclass(v) {
-    var c = [[12, 11, 13.5], [24, 23, 27], [36, 35, 39], [48, 47, 53]];
-    for (var i = 0; i < c.length; i++) if (v >= c[i][1] && v <= c[i][2]) return c[i][0];
-    return v;
-  }
-  function chem(x) {
-    var w = (x.wn || '') + ' ' + (x.wx || '');
-    if (/lifepo4|літій/.test(w)) return 'li';
-    if (/(^|[^a-z])(agm|gel)([^a-z]|$)|свинцев/.test(w)) return 'pb';
-    return '';
-  }
-  function amps(x) { var m = (' ' + (x.wn || '') + ' ').match(/ (\d+(?:\.\d+)?)a /); return m ? parseFloat(m[1]) : 0; }
-  function type(x) {
-    // 01.12.2026: PoE-пристрої — тип з назви: у постачальника буває порожній (Dahua PFT1200) або хибний
-    // (сплітер NVC-PD45 = «PoE-подовжувач») — до сплітера пропонувався інжектор
-    var pn = String(x.n || '').toLowerCase().match(/^(?:пасивний )?poe-(сплітер|інжектор|розширювач)/);
-    if (pn) return 'poe-' + pn[1];
-    var w = String(x.wx || '').split(' ');
-    if (!w[0]) return '';
-    return TECH[w[0]] && w[1] && w[1].indexOf('відеокамера') !== -1 ? w[0] + '-' + w[1] : w[0];
-  }
-  function card(x) { var n = String(x.n || '').toLowerCase(); return (/em-?marine|(^|[^a-z])em([^a-z]|$)/.test(n) ? 'em' : '') + (/mifare/.test(n) ? 'mf' : ''); }
-  function ncno(x) { var m = String(x.n || '').toLowerCase().match(/(^|[^a-z])(nc|no)([^a-z]|$)/); return m ? m[2] : ''; }
-  function inout(x) { var n = String(x.n || '').toLowerCase(); return (/outdoor/.test(n) ? 'out' : '') + (/indoor/.test(n) ? 'in' : ''); }
-  function poles(x) { var m = String(x.n || '').toLowerCase().match(/(\d)\s?-?\s?(?:p(?![a-z])|полюс)/); return m ? m[1] : ''; }
-  function brAmps(x) { var m = String(x.n || '').toLowerCase().match(new RegExp('(\\d+)\\s?(?:а|a)' + NOTW)); return m ? m[1] : ''; }
-  function has(x, w) { return (' ' + (x.wx || '') + ' ').indexOf(' ' + w + ' ') !== -1; }
-  var RATING_CAT = /запобіжн|вимикач|сонячн|обмежувач|реле|перемикач/i, AMPS_CAT = /блок.*живлен|дбж|зарядн/i;
-  var CARD_NAME = /ключ|брелок|карт|зчитув|клавіат|браслет/i;
-  function fits(cur, x) {
-    var a = spec(cur), b = spec(x), i, k;
-    for (i = 0; i < GE.length; i++) { k = GE[i]; if (k in a && k in b && b[k] < a[k] * 0.95) return false; }
-    if ('inch' in a && 'inch' in b && b.inch < a.inch * 0.95) return false;
-    if ('v' in a && 'v' in b) {
-      if (RATING_CAT.test(cur.k)) { if (b.v < a.v) return false; }
-      else if (vclass(a.v) !== vclass(b.v)) return false;
-    }
-    if (AMPS_CAT.test(cur.k)) { var a0 = amps(cur), a1 = amps(x); if (a0 && a1 && a1 < a0 * 0.95) return false; }
-    var c0 = chem(cur), c1 = chem(x);
-    if (c0 && c1 && c0 !== c1) return false;
-    var pairs = [['бездротове', 'дротове'], ['вуличне', 'внутрішнє']];
-    for (i = 0; i < pairs.length; i++) {
-      var p = pairs[i][0], q = pairs[i][1];
-      if ((has(cur, p) && !has(cur, q) && has(x, q) && !has(x, p)) || (has(cur, q) && !has(cur, p) && has(x, p) && !has(x, q))) return false;
-    }
-    var t0 = type(cur), t1 = type(x);
-    if (t0 && t1 && t0 !== t1) return false;
-    var k0 = card(cur), k1 = card(x);
-    if (k0 && k1 && k0 !== k1 && k1.indexOf(k0) === -1) return false;
-    if (k0 && !k1 && CARD_NAME.test(cur.n)) return false;
-    var n0 = ncno(cur), n1 = ncno(x);
-    if (n0 && n1 && n0 !== n1) return false;
-    var o0 = inout(cur), o1 = inout(x);
-    if (o0 && o1 && o0 !== o1) return false;
-    if (/вимикач/i.test(cur.k) && (poles(cur) !== poles(x) || brAmps(cur) !== brAmps(x))) return false;
-    return true;
-  }
-  // товари-аксесуари в інших категоріях (кронштейн для замка, ковпачок для патч-корду…) — без підбору
-  var SKIP_NAME = /^(кронштейн|козирок|коробка|ковпачок|заглушка|кріплення|рамка)/i;
-
-  // кандидати з індексу: та сама категорія, в наявності, з ціною — за схожістю
-  function pick(all, cur) {
-    var ct = toks(cur), cn = Object.keys(ct).length || 1, fw = firstWord(cur), p0 = +cur.p || 0, br = String(cur.b || '').toLowerCase();
-    // кабелі, патч-корди, шланги: довжина не коротша (коротший кабель не підійде) і найближча,
-    // переріз / розмір роз'єму («1x25», «5.5x2.1») — той самий
-    var lenCat = LEN_CAT.test(cur.k), l0 = lenCat ? len(cur) : 0, x0 = lenCat ? sect(cur) : '';
-    // справді схожий: ≥ 2 спільні слова назви, крім бренду (одного «Кабель» замало: кабель для роутера ≠ HDMI) —
-    // інакше в категоріях, де в наявності 1–3 товари, потрапляло інше (реле напруги замість ПЗІП тощо)
-    function alike(x) {
-      var xt = toks(x), n = 0;
-      for (var t in xt) if (ct[t] && t !== br) n++;
-      if (n < 2) return false;
-      if (l0 && !(len(x) >= l0)) return false;
-      if (x0 && sect(x) !== x0) return false;
-      return fits(cur, x);
-    }
-    var pool = all.filter(function (x) { return x.s && x.u !== cur.u && x.k === cur.k && +x.p > 0 && alike(x); });
-    function within(lo, hi) { return pool.filter(function (x) { return !p0 || (x.p >= p0 * lo && x.p <= p0 * hi); }); }
-    // ціна не далі ніж 0,33–3× (раніше за браком — будь-яка: генератор 30 кВт → 5 кВт, мінісервер → сервер за 169 тис.)
-    var list = within(0.5, 2);
-    if (list.length < SHOW) list = within(0.33, 3);
-    return list.map(function (x) {
-      var xt = toks(x), common = 0;
-      for (var t in xt) if (ct[t]) common++;
-      var sc = 3 * common / cn;
-      if (cur.b && x.b === cur.b) sc += 1;
-      if (fw && firstWord(x) === fw) sc += 1;
-      if (l0) sc -= 3 * Math.abs(Math.log(len(x) / l0));
-      if (p0) sc -= 1.5 * Math.abs(Math.log(x.p / p0));
-      return { it: x, sc: sc };
-    }).sort(function (a, b) { return b.sc - a.sc; }).slice(0, CHECK).map(function (r) { return r.it; });
-  }
-
-  // остання справжня категорія з хлібних крихт (не сторінка фільтра) → «усі в наявності»
-  function catLink() {
-    var links = document.querySelectorAll('.breadcrumbs a, [itemtype*="BreadcrumbList"] a'), best = null;
-    [].forEach.call(links, function (a) {
-      var h = (a.getAttribute('href') || '').replace(/^https?:\/\/[^/]+/, '');
-      if (h && h !== '/' && !/\/filter\//.test(h) && !/^\/(ru|en)\/?$/.test(h)) best = { url: h.replace(/\/?$/, '/'), name: a.textContent.trim() };
-    });
-    return best;
-  }
-
-  function render(cur, items) {
-    if (document.getElementById('sc-alt') || !items.length) return;
-    var anchor = scAnchor();
-    if (!anchor) return;
-    var after = document.getElementById('sc-stock') || anchor;
-    var box = document.createElement('div');
-    box.id = 'sc-alt';
-    var cat = catLink();
-    box.innerHTML = '<div class="sc42__h">Схожі товари в наявності</div>' +
-      '<div class="sc42__t">Цього товару зараз немає — ці можна замовити вже сьогодні</div>' +
-      '<div class="sc42__list">' + items.map(function (x, i) {
-        return '<a class="sc42__c" data-pos="' + (i + 1) + '" href="' + esc(SC_LANG + x.u) + '">' +
-          (x.i ? '<img loading="lazy" alt="" src="' + esc(x.i) + '">' : '') +
-          '<span class="sc42__n">' + esc(x.n) + '</span>' +
-          '<span class="sc42__p">' + fmt(x.p) + '<span class="sc42__s">в наявності</span></span></a>';
-      }).join('') + '</div>' +
-      (cat ? '<a class="sc42__all" href="' + esc(cat.url + 'filter/presence=1/') + '">Усі «' + esc(cat.name) + '» в наявності →</a>' : '');
-    after.parentNode.insertBefore(box, after.nextSibling);
-    box.addEventListener('click', function (e) {
-      var a = e.target.closest && e.target.closest('a.sc42__c');
-      if (a) ga('sc_alt_click', { pos: +a.getAttribute('data-pos'), item_url: a.getAttribute('href') });
-    });
-    ga('sc_alt_view', { shown: items.length, non_interaction: true });
-  }
-
-  window.SC_ALT_PICK = function (u) {
-    var api = window.scSearchApi, out = 'індекс ще вантажиться';
-    if (api) api.load(function (idx) {
-      var cur = idx.byUrl[u];
-      out = cur ? pick(idx.docs.map(function (d) { return d.it; }), cur).map(function (x) { return x.n + ' — ' + x.p; }) : 'немає в індексі';
-    });
-    return out;
-  };
-
-  function start() {
-    var av = document.querySelector('[itemprop="availability"]');
-    var href = av ? av.getAttribute('href') || av.getAttribute('content') || '' : '';
-    if (!/OutOfStock|SoldOut|Discontinued/i.test(href)) return;     // лише «Немає в наявності»
-    if (!scAnchor() || document.getElementById('sc-alt')) return;
-    var api = window.scSearchApi;
-    if (!api || !api.load) return;                                     // старі браузери — без пошуку й без цього блоку
-    api.load(scSafe(42, function (idx) {
-      var cur = idx.byUrl[path()];
-      if (!cur || !cur.k || SKIP_CAT.test(cur.k) || SKIP_NAME.test(String(cur.n).trim())) return;
-      var cands = pick(idx.docs.map(function (d) { return d.it; }), cur);
-      if (!cands.length) return;
-      // перевіряємо по сторінках товарів (наявність і ціна «наживо»), показуємо перші SHOW підтверджених
-      Promise.all(cands.map(function (x) {
-        return scProduct(SC_LANG + x.u).then(function (p) {
-          if (!p || !scInStock(p.avail)) return null;
-          var pr = +String(p.price || '').replace(/\D/g, '');
-          return { u: x.u, n: x.n, i: x.i, p: pr || x.p };
-        });
-      })).then(scSafe(42, function (res) {
-        render(cur, res.filter(Boolean).slice(0, SHOW));
-      }));
-    }));
-  }
-  scIdle(scSafe(42, start));
-});
 
 
 /* =====================================================================
