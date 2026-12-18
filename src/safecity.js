@@ -7574,6 +7574,8 @@ scModule(44, function () {
     U('/datchyk-tepla-ajax-en54-fireprotect-heat-jeweller-white/', '/datchyk-tepla-ajax-en54-fireprotect-heat-jeweller-black/'),
     U('/datchyk-dymu-kombinovanyi-zvukovyi-ajax-en54-fireprotect-smoke-sounder-jeweller-white/', '/datchyk-dymu-kombinovanyi-zvukovyi-ajax-en54-fireprotect-smoke-sounder-jeweller-black/'),
     U('/adresnyi-pozhezhnyi-opovishchuvach-svitlozvukovyi-ajax-en54-fireprotect-sounder-vad-jeweller-white/', '/adresnyi-pozhezhnyi-opovishchuvach-svitlozvukovyi-ajax-en54-fireprotect-sounder-vad-jeweller-black/'),
+    // 18.12.2026: світловий оповіщувач з написом «ВИХІД» (є лише Black)
+    U('/bezdrotovyi-adresnyi-pozhezhnyi-opovishchuvach-svitlovyi-ajax-en54-fireprotect-vad-vykhid/'),
     U('/adresnyi-modul-podviinoho-vvodu-vyvodu-ajax-en54-i-o-module-2x2-white/', '/adresnyi-modul-podviinoho-vvodu-vyvodu-ajax-en54-i-o-module-2x2-black/'),
     REX,
     U('/aksesuar-dlia-pidvedennia-zhyvlennia-do-ppkp-ajax-glandbox-white/', '/aksesuar-dlia-pidvedennia-zhyvlennia-do-ppkp-ajax-glandbox-black/')
