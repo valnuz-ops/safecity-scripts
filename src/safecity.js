@@ -8717,6 +8717,16 @@ scModule(52, function () {
     var m = document.querySelector('meta[itemprop="sku"]');
     return m ? (m.getAttribute('content') || '').trim() : '';
   }
+  // Блок кнопок на десктопі має великий нижній відступ, тож перший блок під ним підтягують від'ємним margin-top
+  // (див. блок 15). Рахуємо відступ за фактичним сусідом зверху — інакше блоки накладаються
+  function gap(box) {
+    var trust = document.getElementById('sc-trust');
+    [box, trust && trust.previousElementSibling === box ? trust : null].forEach(function (el) {
+      if (!el || !el.previousElementSibling) return;
+      var mb = parseFloat(getComputedStyle(el.previousElementSibling).marginBottom) || 0;
+      el.style.marginTop = mb > 16 ? (12 - mb) + 'px' : '';
+    });
+  }
   function init() {
     if (document.getElementById('sc-kitin')) return;
     var dom = !MAP[sku()] && !!DMAP[sku()];
@@ -8749,11 +8759,8 @@ scModule(52, function () {
           items.filter(Boolean).slice(0, MAX).forEach(function (p) { list.appendChild(scItem(p, C)); });
           if (list.children.length) {
             box.style.display = '';
-            // плашка довіри (блок 15) підтягнута до кнопок від'ємним відступом — переносимо його на наш блок, інакше накладаються
-            var trust = document.getElementById('sc-trust');
-            if (trust && trust.previousElementSibling === box && trust.style.marginTop) {
-              box.style.marginTop = trust.style.marginTop; trust.style.marginTop = '';
-            }
+            gap(box);
+            setTimeout(function () { gap(box); }, 1500);   // інші блоки (опт, месенджери) можуть стати між кнопками й цим блоком пізніше
           }
           else box.remove();
         });
