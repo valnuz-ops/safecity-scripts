@@ -3019,6 +3019,7 @@ scModule(16, function () {
           .then(function (j) {
             if (!j || !j.ok) { fail(j && j.error === 'phone' ? 'Перевірте номер телефону' : 'Не вдалося зберегти номер. Спробуйте трохи пізніше або оберіть Telegram.'); return; }
             form.style.display = 'none';
+            if (tg) tg.style.display = 'none';
             ok.textContent = 'Готово. Надішлемо SMS на +' + ph + ', щойно товар з’явиться.';
             track('sc_stock_sms', { item_id: art });
           })
