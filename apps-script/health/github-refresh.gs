@@ -39,14 +39,17 @@ function githubRefresh() {
     headers: { Authorization: 'Bearer ' + token, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
     payload: JSON.stringify({ ref: 'main' })
   };
+  var code = 0, body = '';
   for (var i = 0; i < 3; i++) {
-    var r = UrlFetchApp.fetch(url, opts), code = r.getResponseCode();
+    // «Адрес недоступен» — виняток, muteHttpExceptions його не ловить (16 і 21.12.2026 запуск упав без повтору)
+    try { var r = UrlFetchApp.fetch(url, opts); code = r.getResponseCode(); body = r.getContentText(); }
+    catch (e) { code = 'мережа'; body = String(e); }
     if (code === 204) return;
     if (code === 401 || code === 403 || code === 404) {
-      send_('⚠️ GitHub: запуск ' + GH_WORKFLOW + ' відхилено (' + code + ') — перевірте токен GH_TOKEN (термін дії, права Actions).\n' + clip_(r.getContentText(), 300));
+      send_('⚠️ GitHub: запуск ' + GH_WORKFLOW + ' відхилено (' + code + ') — перевірте токен GH_TOKEN (термін дії, права Actions).\n' + clip_(body, 300));
       return;
     }
-    Utilities.sleep(20000);
+    if (i < 2) Utilities.sleep(20000);
   }
-  send_('⚠️ GitHub: не вдалося запустити ' + GH_WORKFLOW + ' (' + code + ')\n' + clip_(r.getContentText(), 300));
+  send_('⚠️ GitHub: не вдалося запустити ' + GH_WORKFLOW + ' (' + code + ')\n' + clip_(body, 300));
 }
