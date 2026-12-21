@@ -1,0 +1,182 @@
+// SafeCity: «Надішлемо SMS, коли з'явиться» — форма на картці товару без наявності (safecity.js, блок 16)
+// → рядок у таблиці, повідомлення в Telegram; коли товар на сайті знову «В наявності» — одне SMS клієнту (SMS-fly).
+// Окремий файл у проєкті «уведомление клиенту»: tg_, esc_ — з Код.gs; FLY_API_URL, FLY_API_KEY, FLY_SMS_SOURCE — з файлу ТТН;
+// заявка приходить у doPost (service.gs) з type = 'stock'. Усі імена з префіксом ssm / SSM.
+//
+// ЯК УВІМКНУТИ: функція ssmSetup → «Виконати» (створює таблицю і тригер щогодини), потім нова версія веб-застосунку.
+// Наявність дивимось на самій картці сайту (мікророзмітка), а не у фіді: SMS іде, лише коли товар уже можна купити.
+
+// ===================== НАЛАШТУВАННЯ =====================
+const SSM_FROM_HOUR = 9;     // SMS лише з цієї години…
+const SSM_TO_HOUR   = 20;    // …до цієї (за Києвом)
+const SSM_KEEP_DAYS = 120;   // скільки днів чекаємо на товар, далі заявка «Застаріла»
+const SSM_MAX_PER_HOUR  = 40;   // заявок на годину з усього сайту
+const SSM_MAX_PER_PHONE = 10;   // активних заявок на один номер
+const SSM_MAX_PAGES = 60;    // карток за один запуск
+// ========================================================
+
+var SSM_SITE = /^https:\/\/(www\.)?safecity\.in\.ua\/[^\s?#]+$/;
+var SSM_SHEET_NAME = 'Чекають';
+var SSM_HEAD = ['Дата', 'Телефон', 'Артикул', 'Товар', 'Сторінка', 'Статус', 'SMS надіслано', 'Примітка'];
+var SSM_WAIT = 'Чекає', SSM_SENDING = 'Надсилається', SSM_SENT = 'Надіслано', SSM_OLD = 'Застаріла', SSM_ERR = 'Помилка';
+
+// ---------- Прийом заявки ----------
+function ssmHandle_(r) {
+  if (r.website) return { ok: true };                           // бот заповнив пастку
+  var url = String(r.url || '').trim().slice(0, 300);
+  var phone = String(r.phone || '').replace(/\D/g, '');
+  var art = String(r.art || '').replace(/[^\w.\-]/g, '').slice(0, 50);
+  var name = String(r.name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
+  if (!SSM_SITE.test(url)) return { ok: false, error: 'site' };
+  if (!/^380\d{9}$/.test(phone)) return { ok: false, error: 'phone' };
+  if (!art || !name) return { ok: false, error: 'required' };
+
+  var lock = LockService.getScriptLock();
+  if (!lock.tryLock(10000)) return { ok: false, error: 'busy' };
+  var same = 1;
+  try {
+    var cache = CacheService.getScriptCache();
+    var hourKey = 'ssm:' + Math.floor(Date.now() / 3600000);
+    var count = Number(cache.get(hourKey) || 0);
+    if (count >= SSM_MAX_PER_HOUR) return { ok: false, error: 'limit' };
+    var sh = ssmSheet_();
+    var active = ssmRows_(sh).filter(function (x) { return x.status === SSM_WAIT; });
+    var mine = active.filter(function (x) { return x.phone === phone; });
+    if (mine.some(function (x) { return x.art === art; })) return { ok: true };   // уже чекає на цей товар
+    if (mine.length >= SSM_MAX_PER_PHONE) return { ok: false, error: 'limit' };
+    same += active.filter(function (x) { return x.art === art; }).length;
+    sh.appendRow([new Date(), "'" + phone, "'" + art, ssmCell_(name), url, SSM_WAIT, '', '']);
+    cache.put(hourKey, String(count + 1), 3600);
+  } finally {
+    lock.releaseLock();
+  }
+  try {
+    tg_('📱 <b>Чекає на товар (SMS)</b>\n' + esc_(name) + '\nАрт.: <code>' + esc_(art) + '</code>\nТелефон: +' + phone +
+      (same > 1 ? '\nУсього чекають на цей товар: ' + same : '') + '\n' + esc_(url), true);
+  } catch (e) { console.error(e); }                             // заявка вже в таблиці
+  return { ok: true };
+}
+
+// ---------- Щогодини: чи з'явився товар ----------
+function ssmCheck() {
+  var hour = +Utilities.formatDate(new Date(), 'Europe/Kiev', 'H');
+  if (hour < SSM_FROM_HOUR || hour >= SSM_TO_HOUR) return;
+  var sh = ssmSheet_();
+  var rows = ssmRows_(sh).filter(function (x) { return x.status === SSM_WAIT; });
+  if (!rows.length) return;
+
+  var byUrl = {}, now = Date.now(), started = now;
+  rows.forEach(function (x) {
+    if (now - new Date(x.date).getTime() > SSM_KEEP_DAYS * 864e5) { ssmMark_(sh, x, SSM_OLD, '', ''); return; }
+    if (SSM_SITE.test(x.url)) (byUrl[x.url] = byUrl[x.url] || []).push(x);
+  });
+  // якщо карток більше за ліміт — щогодини починаємо з іншого місця, щоб дійти до всіх
+  var urls = Object.keys(byUrl), shift = urls.length > SSM_MAX_PAGES ? Math.floor(now / 3600000) * SSM_MAX_PAGES % urls.length : 0;
+  urls = urls.slice(shift).concat(urls.slice(0, shift)).slice(0, SSM_MAX_PAGES);
+
+  var done = [];
+  for (var i = 0; i < urls.length; i++) {
+    if (Date.now() - started > 240000) break;                   // запас до ліміту Apps Script 6 хв
+    if (ssmInStock_(urls[i])) {
+      byUrl[urls[i]].forEach(function (x) { done.push(ssmNotify_(sh, x)); });
+    }
+    Utilities.sleep(500);
+  }
+  if (done.length) tg_('📨 <b>Товар з’явився — SMS клієнтам</b>\n' + done.join('\n'), true);
+}
+
+function ssmNotify_(sh, x) {
+  // спершу статус, потім SMS: якщо запуск обірветься, клієнт не отримає те саме двічі
+  if (!ssmMark_(sh, x, SSM_SENDING, '', '')) return '• +' + x.phone + ' — рядок змінено, SMS не надсилав';
+  SpreadsheetApp.flush();
+  var res = ssmSms_(x.phone, ssmText_(x));
+  if (res.ok) ssmMark_(sh, x, SSM_SENT, new Date(), '');
+  else ssmMark_(sh, x, SSM_ERR, '', String(res.err).slice(0, 200));
+  return (res.ok ? '• ' : '⚠️ ') + '+' + x.phone + ' — ' + esc_(x.art + ' ' + x.name.slice(0, 70)) + (res.ok ? '' : ': ' + esc_(String(res.err).slice(0, 200)));
+}
+
+// true — картка відкрилась і товар «В наявності»
+function ssmInStock_(url) {
+  try {
+    var r = UrlFetchApp.fetch(url, { muteHttpExceptions: true, followRedirects: true });
+    if (r.getResponseCode() !== 200) return false;
+    return ssmAvail_(r.getContentText('UTF-8'));
+  } catch (e) { console.error(url + ': ' + e); return false; }
+}
+function ssmAvail_(html) {
+  var tag = (String(html).match(/<[^>]*itemprop=["']availability["'][^>]*>/) || [])[0] || '';
+  return /InStock|LimitedAvailability/i.test(tag);
+}
+
+// До 134 символів — дві SMS-частини кирилицею
+function ssmText_(x) {
+  var link = x.url.replace(/^https:\/\/(www\.)?/, '');
+  if (link.length > 78) link = 'safecity.in.ua/katalog/search/?q=' + encodeURIComponent(x.art);
+  var head = 'SafeCity: ', tail = ' знову в наявності. ' + link;
+  var room = 134 - head.length - tail.length, name = x.name;
+  if (name.length > room) name = name.slice(0, room + 1).replace(/\s+\S*$/, '').replace(/[\s,;:(\-–—]+$/, '');
+  return head + name + tail;
+}
+
+function ssmSms_(phone, text) {
+  try {
+    var r = UrlFetchApp.fetch(FLY_API_URL, { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      payload: JSON.stringify({ auth: { key: FLY_API_KEY.trim() }, action: 'SENDMESSAGE',
+        data: { recipient: phone, channels: ['sms'], sms: { source: FLY_SMS_SOURCE, ttl: 1440, text: text } } }) });
+    var j = JSON.parse(r.getContentText() || '{}');
+    if (j.success === 1) return { ok: true };
+    return { ok: false, err: 'HTTP ' + r.getResponseCode() + ' ' + JSON.stringify(j.error || j).slice(0, 300) };
+  } catch (e) { return { ok: false, err: String(e) }; }
+}
+
+// ---------- Таблиця ----------
+function ssmSheet_() {
+  var props = PropertiesService.getScriptProperties(), id = props.getProperty('SSM_SHEET_ID'), ss;
+  if (id) ss = SpreadsheetApp.openById(id);
+  else {
+    ss = SpreadsheetApp.create('SafeCity — чекають на товар (SMS)');
+    props.setProperty('SSM_SHEET_ID', ss.getId());
+  }
+  var sh = ss.getSheetByName(SSM_SHEET_NAME);
+  if (!sh) { sh = ss.getSheets()[0]; sh.setName(SSM_SHEET_NAME); }
+  if (sh.getLastRow() === 0) {
+    sh.appendRow(SSM_HEAD);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, SSM_HEAD.length).setFontWeight('bold').setBackground('#e8f0fe');
+    sh.getRange('A2:A').setNumberFormat('dd.mm.yyyy HH:mm');
+    sh.getRange('G2:G').setNumberFormat('dd.mm.yyyy HH:mm');
+    sh.setColumnWidth(4, 380); sh.setColumnWidth(5, 260);
+  }
+  return sh;
+}
+function ssmRows_(sh) {
+  var n = sh.getLastRow() - 1;
+  if (n < 1) return [];
+  return sh.getRange(2, 1, n, SSM_HEAD.length).getValues().map(function (v, i) {
+    return { row: i + 2, date: v[0], phone: String(v[1]).replace(/\D/g, ''), art: String(v[2]).trim(), name: String(v[3]).trim(), url: String(v[4]).trim(), status: String(v[5]).trim() };
+  });
+}
+// Рядок могли пересунути або видалити вручну під час перевірки — пишемо, лише якщо це досі та сама заявка
+function ssmMark_(sh, x, status, sent, note) {
+  var v = sh.getRange(x.row, 2, 1, 2).getValues()[0];
+  if (String(v[0]).replace(/\D/g, '') !== x.phone || String(v[1]).trim() !== x.art) return false;
+  sh.getRange(x.row, 6, 1, 3).setValues([[status, sent, note]]);
+  return true;
+}
+function ssmCell_(s) { return /^[=+\-@]/.test(s) ? "'" + s : s; }
+
+// ---------- Запуск вручну ----------
+function ssmSetup() {
+  var url = ssmSheet_().getParent().getUrl();
+  ScriptApp.getProjectTriggers().filter(function (t) { return t.getHandlerFunction() === 'ssmCheck'; })
+    .forEach(function (t) { ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('ssmCheck').timeBased().everyHours(1).create();
+  Logger.log('Таблиця: ' + url);
+  tg_('✅ SMS «коли з’явиться» увімкнено. Таблиця: ' + url);
+}
+// Перевірка без SMS: як скрипт бачить наявність двох карток
+function ssmDebug() {
+  ['https://safecity.in.ua/rozumnyi-avtomatychnyi-vymykach-tova-63t-colorful-display-tomzn/',
+   'https://safecity.in.ua/kriplennia-na-mahnitakh-dlia-starlink-mini-na-dakh-avtomobilia/']
+    .forEach(function (u) { Logger.log(u + ' → ' + (ssmInStock_(u) ? 'є' : 'немає')); });
+}

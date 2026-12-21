@@ -2923,24 +2923,57 @@ scModule(15, function () {
 
 
 /* =====================================================================
- * 16. Товар не в наявності → «Повідомити в Telegram, коли з'явиться»
- *     Клієнтський бот (start=stock_<артикул>) підписує клієнта і сам пише йому,
- *     щойно товар з'явиться у фіді TRINITI; менеджеру — сповіщення про попит.
+ * 16. Товар не в наявності → «Надішлемо SMS, коли з'явиться» + посилання на Telegram-бот
+ *     SMS (21.12.2026): номер → веб-застосунок проєкту замовлень (SC_STOCK_URL, type=stock,
+ *       safecity-apps-script/orders/stock-sms.gs) → таблиця + Telegram власнику; коли картка на сайті знову
+ *       «В наявності», клієнт отримує одне SMS. Порожній SC_STOCK_URL — форми немає, лишається Telegram.
+ *     Telegram: клієнтський бот (start=stock_<артикул>) сам пише клієнту, щойно товар з'явиться у фіді.
+ *     GA4: sc_stock_sms (заявка прийнята), sc_stock_tg (клік по Telegram).
  * ===================================================================== */
+var SC_STOCK_URL = 'https://script.google.com/macros/s/AKfycbzrRv3TtWg9AQ1A3B0I3DTkQ6-JjNoBv2U8dJcbjhgGsUu6P_qjXKz17McIWZ6tGwUB/exec';
 scModule(16, function () {
   'use strict';
 
   var CSS =
-    '#sc-stock{display:flex;align-items:center;gap:10px;box-sizing:border-box;width:100%;margin:12px 0 0;padding:10px 12px;' +
-    'border:1px solid #cfe3f5;border-radius:10px;background:#f4f9fe;color:#1d2733;text-decoration:none;font-size:14px;line-height:1.35}' +
-    '#sc-stock:hover{border-color:#9fcbef}' +
-    '#sc-stock svg{flex:0 0 22px}' +
-    '#sc-stock .scs-s{display:block;font-size:12.5px;color:#5f6b78;margin-top:1px}';
-  var TG = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2AABEE"/>' +
+    '#sc-stock{box-sizing:border-box;width:100%;margin:12px 0 0;padding:12px;border:1px solid #cfe5cf;border-radius:12px;' +
+      'background:#f4faf4;color:#1d2733;font-size:14px;line-height:1.35;text-align:left}' +
+    '#sc-stock *{box-sizing:border-box}' +
+    '#sc-stock form{margin:0;padding:0}' +
+    '#sc-stock label{display:block;margin:0 0 8px;padding:0;font-size:15px;font-weight:600;color:#1d2733;line-height:1.3}' +
+    '#sc-stock .scs-r{display:flex;flex-wrap:wrap;gap:8px}' +
+    '#sc-stock .scs-r input{flex:1 1 160px;width:auto;min-width:0;height:44px;margin:0;padding:0 12px;border:1px solid #cfd8e2;border-radius:8px;' +
+      'background:#fff;color:#1d2733;font:inherit;font-size:16px;box-shadow:none}' +
+    '#sc-stock .scs-r input:focus{border-color:#1f7f5c;outline:0;box-shadow:0 0 0 2px rgba(31,127,92,.2)}' +
+    '#sc-stock .scs-r button{flex:1 0 auto;height:44px;margin:0;padding:0 16px;border:0;border-radius:8px;background:#1f7f5c;color:#fff;' +
+      'font:inherit;font-size:15px;font-weight:600;cursor:pointer;white-space:nowrap}' +
+    '#sc-stock .scs-r button:hover{background:#196a4c}' +
+    '#sc-stock .scs-r button[disabled]{opacity:.6;cursor:default}' +
+    '#sc-stock .scs-hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}' +
+    '#sc-stock .scs-e{margin:6px 0 0;padding:0;font-size:13px;color:#b3261e}' +
+    '#sc-stock .scs-e:empty,#sc-stock .scs-ok:empty{display:none}' +
+    '#sc-stock .scs-ok{margin:0;padding:0;font-size:15px;color:#1f7a3a}' +
+    '#sc-stock .scs-s{display:block;margin:6px 0 0;font-size:12.5px;color:#5f6b78}' +
+    '#sc-stock .scs-tg{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;font-size:14px;color:#1a6fb0;text-decoration:none}' +
+    '#sc-stock .scs-tg:hover{text-decoration:underline}' +
+    '#sc-stock .scs-tg svg{flex:0 0 18px}';
+  var TG = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2AABEE"/>' +
     '<path d="M5.4 11.7l11.2-4.3c.5-.2 1 .1.8.9l-1.9 9c-.1.6-.5.8-1 .5l-2.9-2.1-1.4 1.3c-.2.2-.3.3-.6.3l.2-3 5.4-4.9c.2-.2 0-.3-.3-.1l-6.7 4.2-2.9-.9c-.6-.2-.6-.6.1-.9z" fill="#fff"/></svg>';
 
+  function track(ev, p) {
+    try { (window.dataLayer = window.dataLayer || []).push(Object.assign({ event: ev }, p)); } catch (x) {}
+    try { if (typeof window.gtag === 'function') window.gtag('event', ev, p); } catch (x) {}
+  }
+  // український мобільний → 380XXXXXXXXX, інакше ''
+  function phone(v) {
+    var d = String(v).replace(/\D/g, '');
+    if (/^0\d{9}$/.test(d)) d = '38' + d;
+    else if (/^80\d{9}$/.test(d)) d = '3' + d;
+    return /^380(39|50|6[3678]|7[357]|89|9[1-9])\d{7}$/.test(d) ? d : '';
+  }
+
   function init() {
-    if (document.getElementById('sc-stock') || typeof SC_CLIENT_BOT === 'undefined' || !SC_CLIENT_BOT) return;
+    var bot = typeof SC_CLIENT_BOT !== 'undefined' && SC_CLIENT_BOT, sms = window.SC_STOCK_URL_TEST || SC_STOCK_URL;
+    if (document.getElementById('sc-stock') || (!bot && !sms)) return;
     var anchor = scAnchor();
     if (!anchor) return;
     var av = document.querySelector('[itemprop="availability"]');
@@ -2950,21 +2983,57 @@ scModule(16, function () {
     if (!art) return;
 
     scStyle('sc-stock-style', CSS);
-    var a = document.createElement('a');
-    a.id = 'sc-stock';
-    a.href = 'https://t.me/' + SC_CLIENT_BOT + '?start=stock_' + art;
-    a.target = '_blank'; a.rel = 'noopener';
-    a.innerHTML = TG + '<span><b>Повідомити в Telegram, коли з’явиться</b>' +
-      '<span class="scs-s">Без e-mail і телефону — бот напише сам, щойно товар надійде</span></span>';
-    anchor.parentNode.insertBefore(a, anchor.nextSibling);
+    var box = document.createElement('div');
+    box.id = 'sc-stock';
+    box.innerHTML =
+      (sms ? '<form novalidate><label for="sc-stock-tel">Надішлемо SMS, коли з’явиться</label>' +
+        '<div class="scs-r"><input id="sc-stock-tel" type="tel" inputmode="tel" autocomplete="tel" placeholder="+380 __ ___ __ __">' +
+        '<button type="submit">Повідомити мене</button></div>' +
+        '<input class="scs-hp" type="text" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<p class="scs-e" role="alert"></p><span class="scs-s">Одне SMS про цей товар, без реклами</span></form>' +
+        '<p class="scs-ok" role="status"></p>' : '') +
+      (bot ? '<a class="scs-tg" target="_blank" rel="noopener" href="https://t.me/' + bot + '?start=stock_' + art + '">' + TG +
+        '<span>' + (sms ? 'або повідомити в Telegram' : 'Повідомити в Telegram, коли з’явиться') + '</span></a>' : '');
+    var tg = box.querySelector('.scs-tg');
+    if (tg) {
+      if (!sms) tg.style.marginTop = '0';
+      tg.addEventListener('click', function () { track('sc_stock_tg', { item_id: art }); });
+    }
+
+    var form = box.querySelector('form');
+    if (form) {
+      var tel = form.querySelector('#sc-stock-tel'), hp = form.querySelector('.scs-hp'), btn = form.querySelector('button'),
+          err = form.querySelector('.scs-e'), ok = box.querySelector('.scs-ok');
+      var fail = function (t) { err.textContent = t; btn.disabled = false; };
+      tel.addEventListener('input', function () { err.textContent = ''; });
+      form.addEventListener('submit', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        if (btn.disabled) return;
+        var ph = phone(tel.value);
+        if (!ph) { fail('Вкажіть мобільний номер повністю, наприклад 050 123 45 67'); tel.focus(); return; }
+        btn.disabled = true;
+        fetch(sms, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+          body: JSON.stringify({ type: 'stock', art: art, name: scH1().replace(/\s+/g, ' ').trim(), phone: ph,
+            url: location.origin + location.pathname, website: hp.value }) })
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j || !j.ok) { fail(j && j.error === 'phone' ? 'Перевірте номер телефону' : 'Не вдалося зберегти номер. Спробуйте трохи пізніше або оберіть Telegram.'); return; }
+            form.style.display = 'none';
+            ok.textContent = 'Готово. Надішлемо SMS на +' + ph + ', щойно товар з’явиться.';
+            track('sc_stock_sms', { item_id: art });
+          })
+          ['catch'](function () { fail('Не вдалося надіслати. Перевірте інтернет і спробуйте ще раз.'); });
+      });
+    }
+    anchor.parentNode.insertBefore(box, anchor.nextSibling);
 
     // відступи: плашка довіри (блок 15) могла підтягнутися до кнопок від’ємним відступом — тепер він у нас
     var trust = document.getElementById('sc-trust');
-    if (trust && trust.previousElementSibling === a && trust.style.marginTop) {
-      a.style.marginTop = trust.style.marginTop; trust.style.marginTop = '';
+    if (trust && trust.previousElementSibling === box && trust.style.marginTop) {
+      box.style.marginTop = trust.style.marginTop; trust.style.marginTop = '';
     } else {
       var mb = parseFloat(getComputedStyle(anchor).marginBottom) || 0;
-      if (mb > 16) a.style.marginTop = (12 - mb) + 'px';
+      if (mb > 16) box.style.marginTop = (12 - mb) + 'px';
     }
   }
 
@@ -8702,7 +8771,7 @@ scModule(53, function () {
     var sub = document.querySelector('#sc-stock .scs-s');
     if (sub && !sub.getAttribute('data-sc-expect')) {
       sub.setAttribute('data-sc-expect', '1');
-      sub.textContent = 'Очікуємо поставку ' + EXPECT[art] + ' — бот напише, щойно товар надійде';
+      sub.textContent = 'Очікуємо поставку ' + EXPECT[art] + ' — напишемо, щойно товар надійде';
     }
   }
   scInit(53, init);
