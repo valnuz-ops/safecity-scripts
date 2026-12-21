@@ -8704,7 +8704,7 @@ scModule(52, function () {
   var DMAP = {"82-00206":[0,1,2],"82-00217":[0,1,2],"82-00205":[3,4,5],"82-00213":[3,4,5,15,16,17],"82-00237":[6,7,8,9,10,11],"82-00216":[6,7,8],"82-00221":[9,10,11],"82-00245":[12,13,14,18,19,20],"82-00242":[12,13,14],"82-00249":[15,16,17],"82-00243":[18,19,20],"99-00013572":[21,22,23],"99-00014953":[21,22,23],"82-00411":[24,25],"82-00412":[26,27],"82-00413":[28,29,30],"77-00511":[28,29,30]};
   // Starlink: KIT-STARLINK-… (21.12.2026), ключ — артикул кріплення / кабелю
   var SKITS = [
-    { url: '/komplekt-dlia-starlink-mini-v-avto/', note: 'доставка безкоштовно', title: '🚗 Готовий комплект для Starlink Mini в авто', text: 'Магнітне кріплення на дах і кабель живлення 5 м разом. Доставка безкоштовна.' },
+    { url: '/komplekt-dlia-starlink-mini-v-avto/', note: 'доставимо безкоштовно', title: '🚗 Готовий комплект для Starlink Mini в авто', text: 'Магнітне кріплення на дах і кабель живлення 5 м разом. Доставка безкоштовна.' },
     { url: '/komplekt-dlia-starlink-gen-3-na-dakh/', note: 'комплект −5%', title: '🏠 Готовий комплект для Starlink Gen 3 на дах — на 5% дешевше', text: 'Поворотний кронштейн і вуличний кабель 23 м для Gen 3, Standard 4 і 4X.' }
   ];
   var SMAP = { '73-01029': 0, '73-00657': 0, '73-01023': 1, '73-00591': 1 };
@@ -8747,7 +8747,14 @@ scModule(52, function () {
       Promise.all(ids.map(function (i) { return scPickLoad(star ? { url: star.url, note: star.note } : { url: '/' + list_[i] + '/', note: 'комплект −10%' }, scAvailOk); }))
         .then(function (items) {
           items.filter(Boolean).slice(0, MAX).forEach(function (p) { list.appendChild(scItem(p, C)); });
-          if (list.children.length) box.style.display = '';
+          if (list.children.length) {
+            box.style.display = '';
+            // плашка довіри (блок 15) підтягнута до кнопок від'ємним відступом — переносимо його на наш блок, інакше накладаються
+            var trust = document.getElementById('sc-trust');
+            if (trust && trust.previousElementSibling === box && trust.style.marginTop) {
+              box.style.marginTop = trust.style.marginTop; trust.style.marginTop = '';
+            }
+          }
           else box.remove();
         });
     });
