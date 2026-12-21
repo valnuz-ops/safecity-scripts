@@ -507,10 +507,15 @@ scModule(1, function () {
     cutoffHour: 15,
     cutoffMinute: 0,
     workDays: [1, 2, 3, 4, 5],
+    // графік TRINITI на свята (21.12.2026): 25.12 — скорочений день (склад до 13:00), 31.12–03.01 — вихідні
     holidays: [
-      '2026-12-25',
+      '2026-12-31',
       '2027-01-01'
     ],
+    // скорочені дні: до котрої години (Київ) приймаємо замовлення на відправку того ж дня
+    shortDays: {
+      '2026-12-25': { hour: 13, minute: 0 }
+    },
     countdownHours: 3,
     cardCountdownHours: 6,      // на картці таймер «Замовте протягом…» — з 9:00 до 15:00 (на оформленні лишається 3 год)
     logo: SC_NP_LOGO,   // логотип Нової пошти (якщо файл не відкриється — 🚚)
@@ -604,11 +609,23 @@ scModule(1, function () {
     return ((dow + 6) % 7) * 1440 + h * 60 + m;
   }
 
+  function dateKey(y, m, d) { return y + '-' + pad(m) + '-' + pad(d); }
+
+  // Година, до якої відправляємо того ж дня: звичайна або зі скороченого дня
+  function cutoffFor(now) {
+    return CONFIG.shortDays[dateKey(now.y, now.m, now.d)] || { hour: CONFIG.cutoffHour, minute: CONFIG.cutoffMinute };
+  }
+
   function isWeekendPeriod() {
     if (!CONFIG.weekendMode || !CONFIG.weekendFrom || !CONFIG.weekendTo) return false;
     var now = getNow();
     var cur = weekMinutes(now.dow, now.h, now.min);
     var f = CONFIG.weekendFrom, t = CONFIG.weekendTo;
+    // скорочена п'ятниця: «вихідні» починаються з її години, а не з 15:00
+    if (now.dow === f.day && CONFIG.shortDays[dateKey(now.y, now.m, now.d)]) {
+      var c = cutoffFor(now);
+      f = { day: f.day, hour: c.hour, minute: c.minute };
+    }
     var from = weekMinutes(f.day, f.hour, f.minute);
     var to = weekMinutes(t.day, t.hour, t.minute);
     return from <= to ? (cur >= from && cur < to) : (cur >= from || cur < to);
@@ -619,7 +636,7 @@ scModule(1, function () {
   }
 
   function isWorkDay(dateUTC) {
-    var key = dateUTC.getUTCFullYear() + '-' + pad(dateUTC.getUTCMonth() + 1) + '-' + pad(dateUTC.getUTCDate());
+    var key = dateKey(dateUTC.getUTCFullYear(), dateUTC.getUTCMonth() + 1, dateUTC.getUTCDate());
     return CONFIG.workDays.indexOf(dateUTC.getUTCDay()) !== -1 &&
            CONFIG.holidays.indexOf(key) === -1;
   }
@@ -628,11 +645,12 @@ scModule(1, function () {
     var now = getNow();
     var day = new Date(Date.UTC(now.y, now.m - 1, now.d));
     var minutesNow = now.h * 60 + now.min;
-    var cutoff = CONFIG.cutoffHour * 60 + CONFIG.cutoffMinute;
+    var c = cutoffFor(now);
+    var cutoff = c.hour * 60 + c.minute;
 
     if (isWorkDay(day) && minutesNow < cutoff) {
       var left = cutoff - minutesNow;
-      return { offset: 0, minutesLeft: left, weekday: day.getUTCDay(), shipDate: new Date(day.getTime()) };
+      return { offset: 0, minutesLeft: left, cutoff: c.hour + ':' + pad(c.minute), weekday: day.getUTCDay(), shipDate: new Date(day.getTime()) };
     }
 
     var offset = 0;
@@ -7858,7 +7876,7 @@ scModule(47, function () {
     freeFrom: 3000,          // безкоштовна доставка від (грн) — як у блоці 5
     rotateMs: 6000,          // зміна повідомлення
     texts: {
-      today: '🚚 Замовте до 15:00 — відправимо сьогодні',
+      today: '🚚 Замовте до {cutoff} — відправимо сьогодні',
       left: ' · залишилось {time}',
       tomorrow: '🚚 Замовлення зараз — відправка завтра',
       later: '🚚 Замовлення зараз — відправка {day}',
@@ -7868,7 +7886,7 @@ scModule(47, function () {
     },
     // телефон (до 767 px): коротші тексти, щоб стрічка лишалась в один рядок
     textsMobile: {
-      today: '🚚 До 15:00 — відправимо сьогодні',
+      today: '🚚 До {cutoff} — відправимо сьогодні',
       left: '🚚 Відправимо сьогодні · ще {time}',
       tomorrow: '🚚 Замовлення зараз — відправка завтра',
       later: '🚚 Замовлення зараз — відправка {day}',
@@ -7885,10 +7903,11 @@ scModule(47, function () {
     if (typeof window.scShipCalc !== 'function') return '';
     var r = window.scShipCalc(), T = TX();
     if (r.offset === 0) {
-      if (r.minutesLeft > 180) return T.today;
+      var today = T.today.replace('{cutoff}', r.cutoff);   // 15:00 або година скороченого дня (блок 1)
+      if (r.minutesLeft > 180) return today;
       var h = Math.floor(r.minutesLeft / 60), m = r.minutesLeft % 60, time = (h ? h + ' год ' : '') + m + ' хв';
       // десктоп: «…сьогодні · залишилось 2 год 14 хв»; телефон: «Відправимо сьогодні · ще 2 год 14 хв»
-      return MOBILE() ? T.left.replace('{time}', time) : T.today + T.left.replace('{time}', time);
+      return MOBILE() ? T.left.replace('{time}', time) : today + T.left.replace('{time}', time);
     }
     if (r.offset === 1) return T.tomorrow;
     return T.later.replace('{day}', DAYS_ACC[r.weekday]);
