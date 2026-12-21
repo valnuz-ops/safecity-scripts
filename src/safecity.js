@@ -8702,6 +8702,12 @@ scModule(52, function () {
   // відеодомофони: KIT-DOM-… (індекси DKITS), ключ — артикул монітора / панелі / комплекту TVT
   var DKITS = ["komplekt-videodomofona-light-vision-amsterdam-fhd-white-rio-fhd-silver","komplekt-videodomofona-dlia-khvirtky-light-vision-amsterdam-fhd-white-rio-fhd-silver","komplekt-videodomofona-dlia-dverei-light-vision-amsterdam-fhd-white-rio-fhd-silver","komplekt-videodomofona-light-vision-amsterdam-fhd-black-rio-fhd-black","komplekt-videodomofona-dlia-khvirtky-light-vision-amsterdam-fhd-black-rio-fhd-black","komplekt-videodomofona-dlia-dverei-light-vision-amsterdam-fhd-black-rio-fhd-black","komplekt-videodomofona-light-vision-amsterdam-fhd-grey-rio-fhd-grey","komplekt-videodomofona-dlia-khvirtky-light-vision-amsterdam-fhd-grey-rio-fhd-grey","komplekt-videodomofona-dlia-dverei-light-vision-amsterdam-fhd-grey-rio-fhd-grey","komplekt-videodomofona-light-vision-amsterdam-fhd-grey-rio-fhd-rf-grey","komplekt-videodomofona-dlia-khvirtky-light-vision-amsterdam-fhd-grey-rio-fhd-rf-grey","komplekt-videodomofona-dlia-dverei-light-vision-amsterdam-fhd-grey-rio-fhd-rf-grey","komplekt-videodomofona-light-vision-madrid-fhd-white-rio-fhd-rf-white","komplekt-videodomofona-dlia-khvirtky-light-vision-madrid-fhd-white-rio-fhd-rf-white","komplekt-videodomofona-dlia-dverei-light-vision-madrid-fhd-white-rio-fhd-rf-white","komplekt-videodomofona-light-vision-madrid-fhd-black-rio-fhd-black","komplekt-videodomofona-dlia-khvirtky-light-vision-madrid-fhd-black-rio-fhd-black","komplekt-videodomofona-dlia-dverei-light-vision-madrid-fhd-black-rio-fhd-black","komplekt-videodomofona-light-vision-madrid-fhd-white-rio-fhd-key-silver","komplekt-videodomofona-dlia-khvirtky-light-vision-madrid-fhd-white-rio-fhd-key-silver","komplekt-videodomofona-dlia-dverei-light-vision-madrid-fhd-white-rio-fhd-key-silver","komplekt-videodomofona-hikvision-ds-kh6350-wte1-ds-kv6103-pe1-c","komplekt-videodomofona-dlia-khvirtky-hikvision-ds-kh6350-wte1-ds-kv6103-pe1-c","komplekt-videodomofona-dlia-dverei-hikvision-ds-kh6350-wte1-ds-kv6103-pe1-c","komplekt-videodomofona-dlia-khvirtky-tvt-te-kt6101-001-black","komplekt-videodomofona-dlia-dverei-tvt-te-kt6101-001-black","komplekt-videodomofona-dlia-khvirtky-tvt-te-kt6101-001-white","komplekt-videodomofona-dlia-dverei-tvt-te-kt6101-001-white","komplekt-videodomofona-tvt-te-vh1104s1-ptw-te-vd1201s1-cepw","komplekt-videodomofona-dlia-khvirtky-tvt-te-vh1104s1-ptw-te-vd1201s1-cepw","komplekt-videodomofona-dlia-dverei-tvt-te-vh1104s1-ptw-te-vd1201s1-cepw"];
   var DMAP = {"82-00206":[0,1,2],"82-00217":[0,1,2],"82-00205":[3,4,5],"82-00213":[3,4,5,15,16,17],"82-00237":[6,7,8,9,10,11],"82-00216":[6,7,8],"82-00221":[9,10,11],"82-00245":[12,13,14,18,19,20],"82-00242":[12,13,14],"82-00249":[15,16,17],"82-00243":[18,19,20],"99-00013572":[21,22,23],"99-00014953":[21,22,23],"82-00411":[24,25],"82-00412":[26,27],"82-00413":[28,29,30],"77-00511":[28,29,30]};
+  // Starlink: KIT-STARLINK-… (21.12.2026), ключ — артикул кріплення / кабелю
+  var SKITS = [
+    { url: '/komplekt-dlia-starlink-mini-v-avto/', note: 'доставка безкоштовно', title: '🚗 Готовий комплект для Starlink Mini в авто', text: 'Магнітне кріплення на дах і кабель живлення 5 м разом. Доставка безкоштовна.' },
+    { url: '/komplekt-dlia-starlink-gen-3-na-dakh/', note: 'комплект −5%', title: '🏠 Готовий комплект для Starlink Gen 3 на дах — на 5% дешевше', text: 'Поворотний кронштейн і вуличний кабель 23 м для Gen 3, Standard 4 і 4X.' }
+  ];
+  var SMAP = { '73-01029': 0, '73-00657': 0, '73-01023': 1, '73-00591': 1 };
   var MAX = 3;
   var C = scBem('sc-kitin');
   var CSS = scPickCss('sc-kitin', C) +
@@ -8714,7 +8720,8 @@ scModule(52, function () {
   function init() {
     if (document.getElementById('sc-kitin')) return;
     var dom = !MAP[sku()] && !!DMAP[sku()];
-    var ids = dom ? DMAP[sku()] : MAP[sku()];
+    var star = SKITS[SMAP[sku()]];
+    var ids = star ? [0] : dom ? DMAP[sku()] : MAP[sku()];
     if (!ids) return;
     var list_ = dom ? DKITS : KITS;
     var anchor = scAnchor();
@@ -8723,8 +8730,9 @@ scModule(52, function () {
     var box = document.createElement('div');
     box.id = 'sc-kitin';
     box.style.display = 'none';
-    box.innerHTML =
-      (dom
+    box.innerHTML = star
+      ? '<div class="sc-kitin__title">' + star.title + '</div><div class="sc-kitin__text">' + star.text + '</div><div class="sc-kitin__list"></div>'
+      : (dom
         ? '<div class="sc-kitin__title">🔔 Ця модель є в готовому комплекті домофона — на 10% дешевше</div>' +
           '<div class="sc-kitin__text">Монітор і панель однієї серії, а у варіантах «для хвіртки» і «для дверей» — ще замок і ДБЖ з акумулятором.</div>'
         : '<div class="sc-kitin__title">🎥 Ця модель є в готовому комплекті — на 10% дешевше</div>' +
@@ -8736,7 +8744,7 @@ scModule(52, function () {
     anchor.parentNode.insertBefore(box, anchor.nextSibling);
     var list = box.querySelector('.sc-kitin__list');
     scNear(box, function () {
-      Promise.all(ids.map(function (i) { return scPickLoad({ url: '/' + list_[i] + '/', note: 'комплект −10%' }, scAvailOk); }))
+      Promise.all(ids.map(function (i) { return scPickLoad(star ? { url: star.url, note: star.note } : { url: '/' + list_[i] + '/', note: 'комплект −10%' }, scAvailOk); }))
         .then(function (items) {
           items.filter(Boolean).slice(0, MAX).forEach(function (p) { list.appendChild(scItem(p, C)); });
           if (list.children.length) box.style.display = '';
