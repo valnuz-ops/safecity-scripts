@@ -214,7 +214,8 @@ def main():
             nocode += 1
             if nocode <= 30:
                 print('without code:', sku, link)
-        price = re.sub(r'[^\d.]', '', text(it, 'price').split(' ')[0]) or '0'
+        # 22.12.2026: у товарів зі знижкою price — стара ціна, а sale_price — та, за якою продаємо
+        price = re.sub(r'[^\d.]', '', (text(it, 'sale_price') or text(it, 'price')).split(' ')[0]) or '0'
         cat = text(it, 'product_type').split('>')[-1].strip()
         items.append([
             text(it, 'title'),

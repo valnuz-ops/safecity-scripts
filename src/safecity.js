@@ -6077,8 +6077,31 @@ scModule(37, function () {
     }
     return { conds: conds, rest: rest };
   }
+  // 22.12.2026: запит — цілий артикул («KIT-HIK-4T»: без цифр або з дефісами він розпадався на слова) або посилання на товар сайту
+  function exactItem(idx, query) {
+    var s = query.trim(), m = s.match(/safecity\.in\.ua(\/[^\s?#]*)/i);
+    if (m) return idx.byUrl[m[1].replace(/\/?$/, '/').toLowerCase()] || null;
+    var c = /\s/.test(s) ? '' : compact(s), hit = null;
+    if (c.length >= 5 && /[-\d]/.test(s)) idx.docs.some(function (d) { return d.sku.indexOf(c) >= 0 && (hit = d.it); });
+    return hit;
+  }
+  // 22.12.2026: «комплект відеонагляду на 4 камери» — спершу комплекти саме на 4 камери
   function search(idx, query) {
+    var r = searchAll(idx, query), m = /комплект|наб[оі]р/i.test(query) && String(query).match(/(?:^|\D)(\d{1,2})[\s-]*(?:х\s*)?(?:відео|видео)?кам/i);
+    if (!m || !r.items.length) return r;
+    var re = new RegExp('на ' + m[1] + ' камер', 'i'), a = [], b = [];
+    r.items.forEach(function (it) { (re.test(it.n) ? a : b).push(it); });
+    r.items = a.concat(b);
+    return r;
+  }
+  function searchAll(idx, query) {
     query = String(query);
+    // «starlink+mini», «%D0%A0%D0%B5%D0%BB%D0%B5+…» — запит, скопійований з адреси
+    if (/%[0-9a-f]{2}/i.test(query)) try { query = decodeURIComponent(query.replace(/\+/g, ' ')); } catch (e) {}
+    var ex = exactItem(idx, query);
+    if (ex) return { total: 1, items: [ex], cats: facet([ex], 'k'), brands: facet([ex], 'b'), fixed: [] };
+    query = query.replace(/([a-zа-яіїєґ]{2})\+(?=[a-zа-яіїєґ]{2})/gi, '$1 ')
+      .replace(/(^|\s)(?:(?:є\s+)?в\s+наявності|(?:есть\s+)?в\s+наличии)(?=\s|$)/gi, '$1').trim() || query;
     QUERY_FIX.forEach(function (f) { query = query.replace(f[0], f[1]); });
     var pq = parseQty(query);
     if (!pq.conds.length || !pq.rest.length) return searchCore(idx, query);
@@ -6528,6 +6551,7 @@ scModule(37, function () {
     '.sc37-dd a.sc37-go span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
     '.sc37-dd a.sc37-go b{flex:0 0 auto;font-weight:600;opacity:.9;font-size:13px}',
     '.sc37-dd a.sc37-go.is-active,.sc37-dd a.sc37-go:hover{background:#1f7a39;color:#fff}',
+    '.sc37-dd .sc37-fix a{display:inline;padding:0;border:0;background:none;color:#1f7a39}',
     '.sc37-dd .sc37-fix{padding:7px 12px;font-size:13px;color:#666;background:#fafafa;border-bottom:1px solid #f1f1f1}',
     '.sc37-res .sc37-lbl{color:#888;font-size:13px;margin-right:2px;align-self:center}',
     '@media (max-width:767px){.sc37-grid{grid-template-columns:repeat(2,1fr);gap:8px}.sc37-card{padding:8px}.sc37-dd{position:fixed;left:0!important;right:0;width:auto!important;border-radius:0}',
@@ -6895,6 +6919,7 @@ scModule(37, function () {
         restoreN = 0;
         var fx = fixedText(q, r);
         var nt = noteFor(q);
+        if (!nt && /комплект|наб[оі]р/i.test(q) && /в[іи]део|камер|спостереж|наблюд/i.test(q) && !/домоф|панел/i.test(q)) nt = '<a href="/komplekty-videonahliadu/" style="font-weight:700">🎥 Усі готові комплекти відеонагляду →</a>';
         box.innerHTML = (nt ? '<p class="sc37-note">' + nt + '</p>' : '') + (fx ? '<p class="sc37-note">Показано результати для «<b>' + esc(fx) + '</b>»</p>' : '') +
           (r.qnote ? '<p class="sc37-note">Лише ті, що підходять: <b>' + esc(r.qnote) + '</b> (за характеристиками виробника)</p>' : '') +
           (r.partial ? '<p class="sc37-note">Точного збігу немає — схожі товари:</p>' : '') +
