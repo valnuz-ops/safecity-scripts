@@ -9404,8 +9404,13 @@ scModule(59, function () {
         if (q < 0.62) win[q < 0.34 ? 0 : q < 0.48 ? 1 : 2] += '<path d="M' + a + ' ' + b + 'h6v8h-6z" fill="' + (R() < 0.82 ? '#ffd873' : '#8fe3b0') + '"/>';
       }
     }
-    var bg = getComputedStyle(foot).backgroundColor;
-    if (/^(transparent|rgba\(0, 0, 0, 0\))$/.test(bg)) bg = '#fff';
+    // колір сугробу = фон футера; на мобільному сам футер прозорий, колір у вкладеного блоку
+    var bg = '#fff', el = foot, step = 0, v;
+    while (el && step++ < 4) {
+      v = getComputedStyle(el).backgroundColor;
+      if (!/^(transparent|rgba\(0, 0, 0, 0\))$/.test(v)) { bg = v; break; }
+      el = el.firstElementChild;
+    }
     function layer(body, cls) { return '<i' + (cls ? ' class="' + cls + '"' : '') + " style='background-image:" + svg(body, W, 150) + "'></i>"; }
     function cam(off, flip) {
       return '<svg viewBox="0 0 220 150" style="left:calc(50% + ' + off + 'px)"' + (flip ? ' class="f"' : '') + '>' +
