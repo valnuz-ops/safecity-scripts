@@ -9285,7 +9285,7 @@ scModule(58, function () {
     '.sc58 .e{transition:transform .18s ease-out}.sc58 .r{opacity:0}.sc58 .on .r{animation:sc58r .8s steps(2,jump-none) infinite}' +
     '@keyframes sc58r{0%{opacity:1}to{opacity:.15}}' +
     '@media (prefers-reduced-motion:reduce){.sc58 i,.sc58 .on .r{animation:none!important}}' +
-    '.j-ribbon-banner .ribbon-banner__close{color:#fff!important;z-index:2}.j-ribbon-banner .ribbon-banner__close .icon{fill:#fff!important}' +
+    '.j-ribbon-banner .ribbon-banner__close{color:#fff!important;z-index:2;background:#1d4a31;box-shadow:0 0 0 6px #1d4a31}.j-ribbon-banner .ribbon-banner__close .icon{fill:#fff!important}' +
     '.j-ribbon-banner .ribbon-banner__container{background:#1d4a31!important}' +
     '.j-ribbon-banner .ribbon-banner__text,.j-ribbon-banner .ribbon-banner__text *{color:#fff!important}' +
     '.j-ribbon-banner .ribbon-banner__text{position:relative;z-index:2;top:3px}');
