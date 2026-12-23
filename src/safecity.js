@@ -9369,9 +9369,9 @@ scModule(59, function () {
     '#ship-info::after{background-image:' + bulbs(1) + ';animation:sc59b 2.4s ease-in-out infinite alternate}' +
     '@keyframes sc59b{0%,25%{opacity:1}80%,to{opacity:.3}}' +
     '.products-menu__button.j-productsMenu-toggleButton::before{content:"";position:absolute;left:-1px;right:-1px;top:-5px;height:18px;pointer-events:none;background:' + snow + ' 0 0/100% 100% no-repeat}' +
-    '.header__logo-link.sc59-l{position:relative;display:block}' +
-    '.sc59-hat{position:absolute;left:46px;top:13px;width:32px;height:26px;transform:rotate(-14deg);pointer-events:none}' +
-    '.sc59-hat.m{left:22px;top:-1px;width:18px;height:14.6px}' +
+    '.sc59-l{position:relative}a.sc59-l{display:block}' +
+    '.sc59-hat{position:absolute;width:32px;height:26px;transform:rotate(-14deg);pointer-events:none}' +
+    '.sc59-hat.m{width:18px;height:14.6px}' +
     '.sc59{position:relative;height:150px;margin-top:30px;overflow:hidden;pointer-events:none;background:linear-gradient(#0d2233,#1d4a3f)}' +
     '.sc59 i{position:absolute;left:0;right:0;top:0;bottom:0;background:repeat-x 50% 100%}' +
     '.sc59 svg{position:absolute;top:0;width:220px;height:150px;margin-left:-110px;overflow:visible}' +
@@ -9431,12 +9431,16 @@ scModule(59, function () {
   }
 
   scReady(scSafe(59, function () {
-    var link = document.querySelector('header .header__logo-link'), img = link && link.querySelector('img');
-    if (img && !link.querySelector('.sc59-hat')) {
-      link.classList.add('sc59-l');
-      link.insertAdjacentHTML('beforeend', '<svg class="sc59-hat' + (img.className.indexOf('header__logo-img') !== -1 ? ' m' : '') + '" viewBox="0 0 32 26" aria-hidden="true">' +
+    // на головній логотип — просто картинка в .header__logo, на інших сторінках — у посиланні .header__logo-link
+    var img = document.querySelector('header .header__logo img'), box = img && img.parentNode;
+    if (img && !box.querySelector('.sc59-hat')) {
+      box.classList.add('sc59-l');
+      box.insertAdjacentHTML('beforeend', '<svg class="sc59-hat' + (img.className.indexOf('header__logo-img') !== -1 ? ' m' : '') + '" viewBox="0 0 32 26" aria-hidden="true">' +
         '<path d="M4 20Q8 3 20 3Q28 4 29 14Q25 9 22 10Q26 14 27 20z" fill="#e0382f"/><rect x="2" y="18" width="27" height="6.5" rx="3.2" fill="#fff" stroke="#c9d6dd" stroke-width=".8"/>' +
         '<circle cx="29" cy="15" r="3.2" fill="#fff" stroke="#c9d6dd" stroke-width=".8"/></svg>');
+      var hat = box.querySelector('.sc59-hat'), m = hat.classList.contains('m');
+      hat.style.left = img.offsetLeft + (m ? 22 : 46) + 'px';
+      hat.style.top = img.offsetTop + (m ? -1 : 13) + 'px';
     }
     scIdle(scSafe(59, function () {
       var foot = document.querySelector('footer.footer');
