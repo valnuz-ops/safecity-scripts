@@ -7945,6 +7945,8 @@ scModule(47, function () {
   var CONFIG = {
     freeFrom: 3000,          // безкоштовна доставка від (грн) — як у блоці 5
     rotateMs: 6000,          // зміна повідомлення
+    // тимчасове оголошення (23.12.2026): показуємо другим по черзі до дати until включно; порожній text — вимкнено
+    notice: { text: '🎄 31 грудня та 1 січня — вихідні', until: '2027-01-01' },
     texts: {
       today: '🚚 Замовте до {cutoff} — відправимо сьогодні',
       left: ' · залишилось {time}',
@@ -7992,8 +7994,12 @@ scModule(47, function () {
     if (s >= CONFIG.freeFrom) return '';                 // уже безкоштовно — не нагадуємо
     return TX().freeFrom;
   }
+  function noticeMsg() {
+    var n = CONFIG.notice, d = new Date(), z = function (x) { return (x < 10 ? '0' : '') + x; };
+    return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()) <= n.until ? n.text : '';
+  }
   function messages() {
-    return [shipMsg(), freeMsg(), TX().trust].filter(Boolean);
+    return [shipMsg(), noticeMsg(), freeMsg(), TX().trust].filter(Boolean);
   }
 
   scStyle('sc47-css',
