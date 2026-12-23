@@ -9201,3 +9201,80 @@ scModule(57, function () {
   fix();
   scReady(scSafe(57, function () { fix(); setInterval(scSafe(57, fix), 700); }));
 });
+
+
+/* =====================================================================
+ * 58. Новорічна гірлянда у верхній стрічці (23.12.2026)
+ *     Стрічка Хорошопа (блок 47) стає темно-зеленою, над нею — дріт із вогниками, по боках — іграшки;
+ *     текст стрічки не міняємо. На картці товару стрічка схована (блок 47), тож гірлянди там немає.
+ *     Малюнки — SVG у коді, без зовнішніх файлів; кліки проходять крізь, висота сторінки не змінюється.
+ *     Сама вмикається і вимикається за датами SC_XMAS (дата браузера покупця).
+ *     Перегляд поза датами: ?sc_xmas=1. ВІДКАТ: SC_XMAS_ON = false.
+ * ===================================================================== */
+var SC_XMAS_ON = true;
+var SC_XMAS = ['2026-12-23', '2027-01-10'];   // перший і останній день включно
+
+scModule(58, function () {
+  'use strict';
+  var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  var day = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  if (!/[?&]sc_xmas=1/.test(location.search) && !(SC_XMAS_ON && day >= SC_XMAS[0] && day <= SC_XMAS[1])) return;
+  if (location.pathname.indexOf('/checkout') !== -1) return;
+
+  var W = 480;
+  function svg(body, h) {
+    return 'url("data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + h + '">' + body + '</svg>') + '")';
+  }
+  var wire = '';
+  for (var x = 0; x < W; x += 80) wire += 'M' + x + ' 0Q' + (x + 40) + ' 14 ' + (x + 80) + ' 0';
+  wire = '<path d="' + wire + '" fill="none" stroke="#0d2a1a" stroke-width="1.5"/>';
+  var COL = ['#ffd54a', '#ff5a4f', '#7ee29a', '#6cc4ff'];
+  function lights(odd) {
+    var s = '';
+    for (var i = 0; i < 24; i++) {
+      if (i % 2 !== odd) continue;
+      var t = ((i % 4) + 0.5) / 4, lx = i * 20 + 10, ly = 28 * t * (1 - t) + 2, c = COL[(i >> 1) % 4];
+      s += '<circle cx="' + lx + '" cy="' + ly + '" r="5" fill="' + c + '" opacity=".3"/><circle cx="' + lx + '" cy="' + ly + '" r="2.4" fill="' + c + '"/>';
+    }
+    return s;
+  }
+  function ball(bx, len, c) {
+    var y = len + 11;
+    return '<path d="M' + bx + ' 6V' + len + '" stroke="#e8d9a0" stroke-width="1"/><rect x="' + (bx - 2.5) + '" y="' + (len - 1) + '" width="5" height="4" rx="1" fill="#e9c765"/>' +
+      '<circle cx="' + bx + '" cy="' + y + '" r="9" fill="' + c + '"/><path d="M' + (bx - 8.6) + ' ' + (y - 2) + 'q8.6 5 17.2 0" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.8"/>' +
+      '<ellipse cx="' + (bx - 3.5) + '" cy="' + (y - 5) + '" rx="2" ry="1.4" fill="#fff" opacity=".7"/>';
+  }
+  function star(sx, len) {
+    var y = len + 9, pts = [];
+    for (var i = 0; i < 16; i++) { var r = i % 2 ? 4 : 9, a = i * Math.PI / 8; pts.push((sx + r * Math.sin(a)).toFixed(1) + ',' + (y - r * Math.cos(a)).toFixed(1)); }
+    return '<path d="M' + sx + ' 6V' + len + '" stroke="#e8d9a0"/><polygon points="' + pts.join(' ') + '" fill="#ffd54a"/><circle cx="' + sx + '" cy="' + y + '" r="2.4" fill="#e5533d"/>';
+  }
+  var toys = ball(40, 15, '#e5433d') + star(120, 18) + ball(200, 12, '#34a853') + ball(280, 17, '#f0b429') + star(360, 13) + ball(440, 16, '#f4f7f5');
+
+  scStyle('sc58-css',
+    '.sc58{position:absolute;left:0;right:0;top:0;height:40px;pointer-events:none;overflow:hidden;z-index:1}' +
+    '.sc58 i{position:absolute;left:0;right:0;top:0;bottom:0;background:repeat-x 50% 0}' +
+    '.sc58 .w{background-image:' + svg(wire, 40) + '}' +
+    '.sc58 .a{background-image:' + svg(lights(0), 40) + '}' +
+    '.sc58 .b{background-image:' + svg(lights(1), 40) + '}' +
+    // іграшки — лише по боках, середина вільна для тексту
+    '.sc58 .t{background-image:' + svg(toys, 40) + ';-webkit-mask-image:linear-gradient(90deg,#000 calc(50% - 320px),transparent 0,transparent calc(50% + 320px),#000 0);mask-image:linear-gradient(90deg,#000 calc(50% - 320px),transparent 0,transparent calc(50% + 320px),#000 0)}' +
+    '.sc58 .a,.sc58 .b{animation:sc58 2.4s ease-in-out infinite alternate}.sc58 .b{animation-delay:-2.4s}' +
+    '@keyframes sc58{0%,20%{opacity:1}80%,to{opacity:.25}}' +
+    '@media (prefers-reduced-motion:reduce){.sc58 i{animation:none!important}}' +
+    '.j-ribbon-banner .ribbon-banner__close{color:#fff!important;z-index:2}.j-ribbon-banner .ribbon-banner__close .icon{fill:#fff!important}' +
+    '.j-ribbon-banner .ribbon-banner__container{background:#1d4a31!important}' +
+    '.j-ribbon-banner .ribbon-banner__text,.j-ribbon-banner .ribbon-banner__text *{color:#fff!important}' +
+    '.j-ribbon-banner .ribbon-banner__text{position:relative;z-index:2;top:3px}');
+
+  scReady(scSafe(58, function () {
+    if (document.querySelector('.sc58')) return;
+    var host = document.querySelector('.j-ribbon-banner .ribbon-banner__container');
+    if (!host) return;
+    var g = document.createElement('div');
+    g.className = 'sc58';
+    g.setAttribute('aria-hidden', 'true');
+    g.innerHTML = '<i class="w"></i><i class="t"></i><i class="a"></i><i class="b"></i>';
+    host.appendChild(g);
+  }));
+});
