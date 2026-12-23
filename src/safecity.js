@@ -9213,6 +9213,8 @@ scModule(57, function () {
  * 58. Новорічна гірлянда у верхній стрічці (23.12.2026)
  *     Стрічка Хорошопа (блок 47) стає темно-зеленою, над нею — дріт із вогниками, по боках — іграшки;
  *     текст стрічки не міняємо. На картці товару стрічка схована (блок 47), тож гірлянди там немає.
+ *     Своє: кулі-камери (.c) стежать за курсором — повертають об'єктив, а поруч із курсором блимає червоний REC.
+ *     Лише ПК з мишею; рухається тільки transform, рахуємо раз на кадр і лише коли миша рухається.
  *     Малюнки — SVG у коді, без зовнішніх файлів; кліки проходять крізь, висота сторінки не змінюється.
  *     Сама вмикається і вимикається за датами SC_XMAS (дата браузера покупця).
  *     Перегляд поза датами: ?sc_xmas=1. ВІДКАТ: SC_XMAS_ON = false.
@@ -9255,7 +9257,15 @@ scModule(58, function () {
     for (var i = 0; i < 16; i++) { var r = i % 2 ? 4 : 9, a = i * Math.PI / 8; pts.push((sx + r * Math.sin(a)).toFixed(1) + ',' + (y - r * Math.cos(a)).toFixed(1)); }
     return '<path d="M' + sx + ' 6V' + len + '" stroke="#e8d9a0"/><polygon points="' + pts.join(' ') + '" fill="#ffd54a"/><circle cx="' + sx + '" cy="' + y + '" r="2.4" fill="#e5533d"/>';
   }
-  var toys = ball(40, 15, '#e5433d') + star(120, 18) + ball(200, 12, '#34a853') + ball(280, 17, '#f0b429') + star(360, 13) + ball(440, 16, '#f4f7f5');
+  // місця x=120 і x=360 у плитці — для куль-камер (додаються нижче окремими елементами)
+  var toys = ball(40, 15, '#e5433d') + ball(200, 12, '#34a853') + star(280, 14) + ball(440, 16, '#f0b429');
+  // купольна камера: біла основа, темний купол, всередині рухається об'єктив
+  var CAM = '<svg width="30" height="40" viewBox="0 0 30 40"><path d="M15 5V9" stroke="#e8d9a0"/><rect x="12" y="8" width="6" height="3.5" rx="1" fill="#e9c765"/>' +
+    '<path d="M4 23a11 11 0 0 0 22 0z" fill="#111614" stroke="#5d6b65" stroke-width=".8"/>' +
+    '<g class="e"><circle cx="15" cy="27" r="4.6" fill="#7f8d87"/><circle cx="15" cy="27" r="3.4" fill="#0a0d0c"/><circle cx="15" cy="27" r="1.7" fill="#2f7d5b"/><circle cx="13.8" cy="25.8" r=".9" fill="#fff"/></g>' +
+    '<path d="M6.5 27.5a9 9 0 0 0 3.6 4.4" fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="1.1" stroke-linecap="round"/>' +
+    '<path d="M5 17.5Q5 11 11 11H19Q25 11 25 17.5z" fill="#fff"/><rect x="2.5" y="17" width="25" height="6.4" rx="2.2" fill="#eef2f0"/><path d="M4 22.6H26" stroke="#b9c5bf" stroke-width="1"/>' +
+    '<circle class="r" cx="22.5" cy="19.8" r="1.7" fill="#ff2d20"/></svg>';
 
   scStyle('sc58-css',
     '.sc58{position:absolute;left:0;right:0;top:0;height:40px;pointer-events:none;overflow:hidden;z-index:1}' +
@@ -9267,11 +9277,43 @@ scModule(58, function () {
     '.sc58 .t{background-image:' + svg(toys, 40) + ';-webkit-mask-image:linear-gradient(90deg,#000 calc(50% - 320px),transparent 0,transparent calc(50% + 320px),#000 0);mask-image:linear-gradient(90deg,#000 calc(50% - 320px),transparent 0,transparent calc(50% + 320px),#000 0)}' +
     '.sc58 .a,.sc58 .b{animation:sc58 2.4s ease-in-out infinite alternate}.sc58 .b{animation-delay:-2.4s}' +
     '@keyframes sc58{0%,20%{opacity:1}80%,to{opacity:.25}}' +
-    '@media (prefers-reduced-motion:reduce){.sc58 i{animation:none!important}}' +
+    '.sc58 .c{position:absolute;top:0;width:30px;height:40px;margin-left:-15px}.sc58 .c svg{display:block}' +
+    '.sc58 .e{transition:transform .18s ease-out}.sc58 .r{opacity:0}.sc58 .on .r{animation:sc58r .8s steps(2,jump-none) infinite}' +
+    '@keyframes sc58r{0%{opacity:1}to{opacity:.15}}' +
+    '@media (prefers-reduced-motion:reduce){.sc58 i,.sc58 .on .r{animation:none!important}}' +
     '.j-ribbon-banner .ribbon-banner__close{color:#fff!important;z-index:2}.j-ribbon-banner .ribbon-banner__close .icon{fill:#fff!important}' +
     '.j-ribbon-banner .ribbon-banner__container{background:#1d4a31!important}' +
     '.j-ribbon-banner .ribbon-banner__text,.j-ribbon-banner .ribbon-banner__text *{color:#fff!important}' +
     '.j-ribbon-banner .ribbon-banner__text{position:relative;z-index:2;top:3px}');
+
+  // кулі-камери: на ±360, ±600, ±840… px від середини стрічки
+  function cams(g) {
+    if (!window.matchMedia || !matchMedia('(hover:hover) and (pointer:fine) and (min-width:1000px)').matches) return;
+    var list = [], mx = 0, my = 0, wait = false, idle = 0;
+    for (var off = 360; off < 1900; off += 240) [-off, off].forEach(function (o) {
+      var c = document.createElement('span');
+      c.className = 'c'; c.style.left = 'calc(50% + ' + o + 'px)'; c.innerHTML = CAM;
+      g.appendChild(c);
+      list.push({ o: o, el: c, eye: c.querySelector('.e') });
+    });
+    function look() {
+      wait = false;
+      var box = g.getBoundingClientRect();
+      if (box.bottom < 0 || !box.width) return;               // стрічку прокрутили або закрили
+      list.forEach(function (c) {
+        var dx = mx - (box.left + box.width / 2 + c.o), dy = my - (box.top + 25), len = Math.sqrt(dx * dx + dy * dy) || 1;
+        var k = 4.6 * Math.min(1, len / 60);
+        c.eye.style.transform = 'translate(' + (dx / len * k).toFixed(1) + 'px,' + (Math.max(0, dy) / len * k * 0.45).toFixed(1) + 'px)';
+        c.el.classList.toggle('on', len < 90);
+      });
+    }
+    function rest() { list.forEach(function (c) { c.eye.style.transform = ''; c.el.classList.remove('on'); }); }
+    document.addEventListener('mousemove', scSafe(58, function (e) {
+      mx = e.clientX; my = e.clientY;
+      clearTimeout(idle); idle = setTimeout(rest, 4000);
+      if (!wait) { wait = true; requestAnimationFrame(scSafe(58, look)); }
+    }), { passive: true });
+  }
 
   scReady(scSafe(58, function () {
     if (document.querySelector('.sc58')) return;
@@ -9282,5 +9324,6 @@ scModule(58, function () {
     g.setAttribute('aria-hidden', 'true');
     g.innerHTML = '<i class="w"></i><i class="t"></i><i class="a"></i><i class="b"></i>';
     host.appendChild(g);
+    cams(g);
   }));
 });
