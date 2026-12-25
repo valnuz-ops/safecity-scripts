@@ -305,6 +305,32 @@ var SC_LANG = /^\/(ru|en)\//.test(location.pathname) ? '/' + location.pathname.s
 var SC_AVAIL_SEL = '[itemprop="availability"][href*="InStock"], [itemprop="availability"][href*="Limited"]';
 
 // Сирий текст h1 (без обрізання — кожен блок нормалізує по-своєму)
+// 25.12.2026: панель OUPES PV-360 (Voc 36 В, Vmp 30 В, Imp 12 А, Isc 12,72 А — oupes.com) → станції, до яких вона підходить.
+// Одне джерело для картки (блок 19) і кошика (блок 39). Перелік — claude/safecity-pv360-compatibility.md.
+// Умови: вхід станції від ~42 В (на морозі Voc зростає до ≈ 41 В) і роз'єм XT60 / Anderson (кабель у комплекті панелі)
+// або кабель MC4 у комплекті станції (AC180P). НЕ підходить — вхід до 35 В: OUPES LP700-E, S012-E, S015, Marstek A300/A500 Pro,
+// BigBlue CP600/CP1000, малі Kraft. Не пропонуємо: Jackery (потрібен перехідник DC8020), Sako і Kraft PGX (роз'єм не підтверджено).
+// Нова станція — дописати рядок: [модель у назві, підпис].
+var SC_PV360_URL = '/soniachna-panel-oupes-pv-360-360w-mc4-dlia-zariadnykh-stantsii/';
+var SC_PV360 = [
+  [/OUPES.*\bHP3000\b/i, '360 Вт · 1 панель або 2 паралельно'],
+  [/OUPES.*\b(S024|S1)\b/i, '360 Вт · 1 панель'],
+  [/OUPES.*\bS2-E\b/i, '360 Вт · 1 панель або 2 послідовно'],
+  [/OUKITEL.*\b(P5000E(?! Plus)|BP2000E)\b/i, '360 Вт · 1 панель або 2 послідовно'],
+  [/OUKITEL.*\b(P5000E Plus|BP5000E|P2001E|BP3000E)\b/i, '360 Вт · 1 панель'],
+  [/OUKITEL.*\b(P1000E|P1500E) PLUS\b/i, '360 Вт · 1 панель, станція візьме до ≈ 330 Вт'],
+  [/OUKITEL.*\bP2400E\b/i, '360 Вт · 1 панель, станція візьме до ≈ 300 Вт'],
+  [/Marstek.*\bM2200\b/i, '360 Вт · по 1 панелі на кожен із 2 входів XT60'],
+  [/Marstek.*\bM1200\b/i, '360 Вт · 1 панель'],
+  [/BLUETTI.*\bElite 300\b/i, '360 Вт · 1 панель'],
+  [/BLUETTI.*\bAC180P\b/i, '360 Вт · 1 панель через кабель станції, візьме до ≈ 300 Вт'],
+  [/BigBlue.*\bCP2500\b/i, '360 Вт · 1 панель']
+];
+function scPv360(name) {
+  if (!/^\s*портативна зарядна станція/i.test(name)) return null;
+  for (var i = 0; i < SC_PV360.length; i++) if (SC_PV360[i][0].test(name)) return { url: SC_PV360_URL, note: SC_PV360[i][1] };
+  return null;
+}
 function scH1() { return (document.querySelector('h1') || {}).textContent || ''; }
 
 // Артикул з тексту сторінки
@@ -3159,6 +3185,7 @@ scModule(18, function () {
  *     • IP-камери Ajax → кронштейни MountCam (сумісність — ajax.systems: A1/B1 — BulletCam, TurretCam, DomeCam Mini і HL;
  *       A2/B2 — ще й TurretCam / DomeCam HLVF і Superior HLVF; BulletCam HLVF не сумісна з жодним MountCam)
  *     • Зарядні станції OUKITEL → чохол під модель, дод. батарея; сонячні панелі Kraft (XT60) — якщо в описі станції є XT60
+ *     • Зарядні станції → сонячна панель OUPES PV-360 (25.12.2026; перелік сумісних — SC_PV360 на початку файлу)
  *     • ІЧ-прожектори 12 В → блок живлення зі струмом ≥ споживання × 1,25
  *     • Marstek: сумісність лише в межах бренду (з описів TRINITI і сторінок Marstek, 05.11.2026):
  *       Venus D: інверторний модуль MST-HI-2200 ↔ батареї MST-E2.5ST-D (1–6 шт.; без батареї модуль не працює);
@@ -3390,12 +3417,25 @@ scModule(19, function () {
       else if (/\bBP3000E/i.test(t)) list.push(OK.batB2000L);
       // панелі — лише якщо вхід XT60 вказано в описі чи характеристиках станції
       var xt = /XT-?60/i.test(scDesc() + ' ' + Object.keys(f).map(function (k) { return f[k]; }).join(' '));
+      var pv = scPv360(t);
+      if (pv) list.push(pv);
       if (xt) list.push(OK.sol200, OK.sol100);
       if (!list.length) return null;
       return {
         title: '🧳 Підберіть до станції',
-        text: 'Аксесуари саме під цю модель OUKITEL:',   // про XT60 — у підписі панелі (панелей може не бути в наявності)
+        text: 'Підходить до цієї моделі OUKITEL:',   // про XT60 — у підписі панелі (панелей може не бути в наявності)
         list: list
+      };
+    },
+
+    // ---------- Інші зарядні станції → сонячна панель OUPES PV-360 ----------
+    function (t) {
+      var pv = /OUKITEL/i.test(t) ? null : scPv360(t);   // OUKITEL — у правилі вище, разом із чохлом і батареєю
+      return pv && {
+        title: '☀️ Заряджати від сонця',
+        text: 'Складана сонячна панель, яка підходить до входу цієї станції за напругою і роз’ємом:',
+        list: [pv],
+        foot: 'Кілька панелей з’єднуйте лише так, як указано в підписі: перевищення напруги входу пошкодить станцію.'
       };
     },
 
@@ -7169,7 +7209,9 @@ scModule(39, function () {
       case 'Портативні зарядні станції': {
         if (!/^портативна зарядна станція/i.test(n)) return [];
         var model = (n.match(/\b([A-Z]{1,3}\d{3,4}[A-Z]?)\b/) || [])[1];
+        var pv = scPv360(n);                                // 25.12.2026: OUPES PV-360 — лише до станцій із переліку SC_PV360
         return [model && R('чохол для портативних зарядних станцій ' + (b || ''), 1, 'Чохол саме під цю станцію', function (x) { return new RegExp('(^|[^A-Za-z0-9])' + model + '([^A-Za-z0-9]|$)').test(x.n); }),
+          pv && { u: pv.url, n: 1, note: 'Заряджати станцію від сонця, 360 Вт' },
           // 18.11.2026: панелі з XT60i — лише до станцій, названих у назві панелі (Oukitel, BigBlue, Ecoflow)
           /oukitel|bigblue|ecoflow/i.test(n) && R('сонячна панель для зарядних станцій', 1, 'Заряджати станцію від сонця (вхід XT60)', function (x) { return /xt60/i.test(x.n); })];
       }
