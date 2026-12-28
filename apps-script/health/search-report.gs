@@ -15,6 +15,8 @@
  */
 
 var GA4_PROPERTY = 'properties/517401487';
+// 28.12.2026: пошуки з цієї країни (власник і перевірки) у звіт не беремо; '' — рахувати всі країни
+var SKIP_COUNTRY = 'Czechia';
 var SEARCH_PAGE = 'https://safecity.in.ua/katalog/search/?q=';
 
 function testSearchReport() { sendSearchReport(); }
@@ -45,7 +47,7 @@ function sendSearchReport() {
   var from = Utilities.formatDate(new Date(now.getTime() - 7 * 864e5), tz, 'dd.MM');
   var to = Utilities.formatDate(new Date(now.getTime() - 864e5), tz, 'dd.MM');
 
-  var msg = ['🔎 <b>Пошук на safecity.in.ua</b>, ' + from + '–' + to,
+  var msg = ['🔎 <b>Пошук на safecity.in.ua</b>, ' + from + '–' + to + (SKIP_COUNTRY === 'Czechia' ? ' (без Чехії)' : ''),
     'Пошуків: ' + total + ', різних запитів: ' + Object.keys(top).length + (voice ? ', голосом: ' + voice : '')];
   msg.push(section_('❌ <b>Нічого не знайшли</b> — додати синонім або товар', zero, 15));
   msg.push(section_('⚠️ <b>Лише схожі товари</b> — перевірити, чи є потрібне', partial, 10));
@@ -57,11 +59,13 @@ function sendSearchReport() {
 
 /* ---------- GA4 ---------- */
 function gaSearchRows_(start, end) {
+  var filters = [{ filter: { fieldName: 'eventName', inListFilter: { values: ['sc_search', 'sc_search_zero', 'sc_search_partial', 'sc_search_voice'] } } }];
+  if (SKIP_COUNTRY) filters.push({ notExpression: { filter: { fieldName: 'country', stringFilter: { matchType: 'EXACT', value: SKIP_COUNTRY } } } });
   var req = {
     dateRanges: [{ startDate: start, endDate: end }],
     dimensions: [{ name: 'eventName' }, { name: 'searchTerm' }],
     metrics: [{ name: 'eventCount' }],
-    dimensionFilter: { filter: { fieldName: 'eventName', inListFilter: { values: ['sc_search', 'sc_search_zero', 'sc_search_partial', 'sc_search_voice'] } } },
+    dimensionFilter: { andGroup: { expressions: filters } },
     limit: 10000
   };
   var res = AnalyticsData.Properties.runReport(req, GA4_PROPERTY);
