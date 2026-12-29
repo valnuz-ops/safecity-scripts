@@ -5711,6 +5711,8 @@ scModule(37, function () {
         .replace(/(^|\s)(\d{1,3}(?:[.,]\d)?)(?=\s|$)(?!\s*(?:м|m|метр\S*|см|cm|mm|мм)(?:\s|$))/g, function (m, a, n) { return /^(?:1[.,]4|2[.,]0|2[.,]1)$/.test(n) ? m : a + n.replace(',', '.') + 'м'; })
         .replace(/\s+/g, ' ').trim();
     }],
+    // 29.12.2026: «супутниковий інтернет / спутниковый интернет» — термінали Starlink
+    [/(^|\s)(?:супутников|спутников)\S*\s+(?:інтернет|интернет)\S*/gi, '$1супутникова starlink'],
     // 23.11.2026: «тарілка / тарелка» — у магазині це Starlink
     [/(^|\s)тар[іе]лк\S*/gi, '$1starlink'],
     // 23.11.2026: розмовні запити про аксесуари Starlink (перевірено прогоном запитів з GA4 / Search Console)
@@ -6202,6 +6204,9 @@ scModule(37, function () {
     // 18.11.2026: напруга із запиту («24в» → 24v / 25.6v) — вище товари, де вона в самій назві, а не лише в назві
     // категорії («ДБЖ 12-24V»): «lifepo4 24в» → спершу АКБ 25.6V, а не плати ДБЖ 12V
     var volt = qt.map(function (q) { return /^\d+(?:\.\d+)?v$/.test(q); });
+    var slName = /^(?:starlink|старл[іи]нк?)\S*$/;
+    var slOnly = qt.some(function (q) { return slName.test(q); }) && qt.every(function (q) {
+      return slName.test(q) || /^(?:mini|міні|мини|gen3|standard|wi-?fi|термінал\S*|терминал\S*|комплект|систем\S*|супутников\S*|спутников\S*|антен\S*|ц[іе]на|купит[иь]|роутер)$/.test(q); });
     var res = [];
     idx.docs.forEach(function (doc) {
       var sum = 0, hit = 0;
@@ -6229,6 +6234,8 @@ scModule(37, function () {
       if (qt.length > 1 && inName === qt.length) score += 0.3;   // усі слова в назві — вище, ніж збіг лише за характеристиками
       // аксесуари (кронштейни, коробки, корпуси, кріплення) — нижче, якщо їх не шукали: «дахуа», «ajax» → спершу самі пристрої
       if (!wantAcc && ACC_RE.test(doc.cat + ' ' + doc.first.join(' '))) score -= 0.45;
+      // 29.12.2026: «старлінк», «starlink mini», «starlink gen3» без слів про аксесуар — спершу самі термінали
+      if (slOnly && /^супутникова система starlink/.test(doc.it.wn || '')) score += 1;
       res.push({ doc: doc, score: score, hit: hit, full: hit === qt.length });
     });
     var full = res.filter(function (r) { return r.full; }), list = full;
@@ -7216,6 +7223,19 @@ scModule(39, function () {
           /oukitel|bigblue|ecoflow/i.test(n) && R('сонячна панель для зарядних станцій', 1, 'Заряджати станцію від сонця (вхід XT60)', function (x) { return /xt60/i.test(x.n); })];
       }
       case 'Аксесуари для Старлінка':
+        // 29.12.2026: термінали 73-00565 / 73-00567 — аксесуари під модель. Перехідник на трубу в комплекті Mini вже є,
+        // тому кріплення на трубу — лише до Gen3. Порядок важливий: у кошику показуємо перші два
+        if (/^супутникова система starlink mini/i.test(n)) return [
+          { u: '/kabel-type-c-dc-dlia-starlink-mini-5m/', note: 'Живити Mini від повербанка чи зарядки USB-C від 65 Вт' },
+          { u: '/data-kabel-dlia-starlink-gen3-10m/', note: 'Підключити свій роутер кабелем (живлення Mini — окремо)' },
+          { u: '/komplekt-dlia-starlink-mini-v-avto/', note: 'В авто: магнітне кріплення на дах і кабель живлення' },
+          { u: '/kronshtein-povorotnyi-dlia-starlink-mini-na-dakh-aliuminiievyi-splav/', note: 'Закріпити Mini на даху будинку' },
+          { u: '/sumka-chokhol-2-v-1-dlia-suputnykovoi-systemy-starlink-mini/', note: 'Перевозити термінал' }];
+        if (/^супутникова система starlink gen3/i.test(n)) return [
+          { u: '/kriplennia-na-trubu-dlia-starlink-gen3-v3/', note: 'Закріпити антену на трубі чи щоглі' },
+          { u: '/data-kabel-dlia-starlink-gen3-23m/', note: 'Якщо 15 м кабелю з комплекту замало' },
+          { u: '/komplekt-dlia-starlink-gen-3-na-dakh/', note: 'На дах: поворотний кронштейн і кабель 23 м разом' },
+          { u: '/sumka-dlia-suputnykovoi-systemy-starlink-gen-3-rev-4/', note: 'Перевозити комплект' }];
         // 21.11.2026: в авто беруть і кріплення на присосках (на скло) — у замовленнях разом із кабелем від прикурювача
         if (/прикурювач/i.test(n)) return [R('кронштейн на магнітах starlink mini', 1, 'Кріплення Starlink Mini на дах авто'),
           { u: '/kriplennia-plastykove-na-prysoskakh-dlia-starlink-mini-na-sklo/', note: 'Кріплення Starlink Mini на скло в салоні' }];
@@ -9112,6 +9132,9 @@ scModule(55, function () {
     return SC_LANG && p.indexOf(SC_LANG + '/') === 0 ? p.slice(SC_LANG.length) : p;
   }
   function inCats() {
+    // 29.12.2026: у розділі Starlink — лише термінали (у кабелів і кріплень свої блоки 19 і 52)
+    var h1 = document.querySelector('h1');
+    if (h1 && /^\s*супутникова система starlink/i.test(h1.textContent)) return true;
     var links = document.querySelectorAll('.breadcrumbs a, [itemtype*="BreadcrumbList"] a');
     for (var i = 0; i < links.length; i++) if (CATS.indexOf(strip(links[i].href)) >= 0) return true;
     return false;
